@@ -1,0 +1,308 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'icons.dart';
+import 'theme.dart';
+
+/// 한국어를 단어 중간에서 줄바꿈하지 않는 글
+class KoText extends StatelessWidget {
+  const KoText(this.text, {super.key, this.style, this.textAlign});
+
+  final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+
+  static final _inWord = RegExp(r'(?<=\S)(?=\S)', unicode: true);
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.replaceAll(_inWord, '\u2060'),
+    semanticsLabel: text,
+    style: style,
+    textAlign: textAlign,
+  );
+}
+
+/// 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창
+class AppFrame extends StatelessWidget {
+  const AppFrame({
+    super.key,
+    required this.title,
+    required this.child,
+    this.action,
+    this.settings,
+    this.onExit,
+  });
+
+  final String title;
+  final Widget child;
+  final Widget? action;
+
+  /// 없으면 설정 버튼을 감춘다.
+  final WidgetBuilder? settings;
+
+  /// 앱 위를 덮는 화면이면 로고 대신 제목과 나가기 버튼을 보여 준다.
+  final VoidCallback? onExit;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      SizedBox(
+        height: 60,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // 탭 이름은 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다.
+            Semantics(
+              header: true,
+              label: title,
+              excludeSemantics: true,
+              child: onExit == null
+                  ? const Text(
+                      'Switch',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.brand,
+                      ),
+                    )
+                  : Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            ),
+            if (onExit != null)
+              Positioned(
+                left: 6,
+                child: TextButton(onPressed: onExit, child: const Text('나가기')),
+              ),
+            if (settings != null)
+              Positioned(
+                right: 6,
+                child: IconButton(
+                  tooltip: '필터와 설정',
+                  onPressed: () => _openSettings(context, settings!),
+                  icon: const AppIconView(AppIcon.sliders, size: 24, color: AppColors.muted),
+                ),
+              ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(pagePadding, 2, pagePadding, 16),
+          child: child,
+        ),
+      ),
+      if (action != null)
+        Padding(padding: const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 18), child: action),
+    ],
+  );
+}
+
+void _openSettings(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  useRootNavigator: true,
+  backgroundColor: Colors.white,
+  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .85),
+  builder: (context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(pagePadding, 12, 8, 4),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text('필터와 설정', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              ),
+              IconButton(
+                tooltip: '닫기',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: AppColors.muted),
+              ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(pagePadding, 4, pagePadding, 24),
+            child: builder(context),
+          ),
+        ),
+      ],
+    ),
+  ),
+);
+
+/// 테두리 카드. 오른쪽 위에 즐겨찾기 같은 버튼을 둘 수 있다.
+class CardBox extends StatelessWidget {
+  const CardBox({
+    super.key,
+    required this.child,
+    this.corner,
+    this.minHeight = 0,
+    this.padding = const EdgeInsets.fromLTRB(20, 52, 20, 20),
+    this.alignment,
+  });
+
+  final Widget child;
+  final Widget? corner;
+  final double minHeight;
+  final EdgeInsets padding;
+  final AlignmentGeometry? alignment;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Container(
+        width: double.infinity,
+        constraints: BoxConstraints(minHeight: minHeight),
+        padding: padding,
+        alignment: alignment,
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.line),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child,
+      ),
+      if (corner != null) Positioned(top: 4, right: 4, child: corner!),
+    ],
+  );
+}
+
+/// 문제 카드의 최소 높이. 화면을 따라 끝없이 늘어나지 않는다.
+double promptCardHeight(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height - 400).clamp(0, 420).toDouble();
+
+class FavoriteButton extends StatelessWidget {
+  const FavoriteButton({super.key, required this.on, required this.onPressed});
+
+  final bool on;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: '즐겨찾기',
+    isSelected: on,
+    onPressed: onPressed,
+    icon: const Icon(Icons.star_border_rounded, color: AppColors.muted),
+    selectedIcon: const Icon(Icons.star_rounded, color: AppColors.accent),
+  );
+}
+
+class ProgressHeader extends StatelessWidget {
+  const ProgressHeader({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.max,
+    required this.semantics,
+  });
+
+  final String label;
+  final int value;
+  final int max;
+  final String semantics;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(label, style: const TextStyle(fontSize: 15, color: AppColors.muted)),
+          ),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '$value',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                TextSpan(text: ' / ${grouped(max)}'),
+              ],
+            ),
+            semanticsLabel: semantics,
+            style: const TextStyle(fontSize: 17),
+          ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      ExcludeSemantics(
+        child: LinearProgressIndicator(
+          value: max <= 0 ? 0 : (value / max).clamp(0, 1).toDouble(),
+          minHeight: 10,
+          borderRadius: BorderRadius.circular(5),
+          backgroundColor: AppColors.track,
+        ),
+      ),
+      const SizedBox(height: 24),
+    ],
+  );
+}
+
+String grouped(int n) => '$n'.replaceAllMapped(RegExp(r'(?<=\d)(?=(\d{3})+$)'), (_) => ',');
+
+/// 아직 받은 데이터가 없을 때
+class Waiting extends StatelessWidget {
+  const Waiting({super.key, required this.failed, required this.onRetry});
+
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => CardBox(
+    minHeight: promptCardHeight(context),
+    alignment: Alignment.center,
+    child: failed
+        ? MessageAction(message: '서버에 연결하지 못했어요.', action: '다시 시도', onPressed: onRetry)
+        : const CircularProgressIndicator(),
+  );
+}
+
+class MessageAction extends StatelessWidget {
+  const MessageAction({super.key, required this.message, this.action, this.onPressed});
+
+  final String message;
+  final String? action;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      KoText(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 19, height: 1.5),
+      ),
+      if (action != null) ...[
+        const SizedBox(height: 12),
+        TextButton(onPressed: onPressed, child: Text(action!)),
+      ],
+    ],
+  );
+}
+
+/// 화면은 있지만 방금 요청이 실패했을 때
+class OfflineNote extends StatelessWidget {
+  const OfflineNote({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          const Expanded(
+            child: KoText('서버에 연결하지 못했어요. 방금 한 동작이 저장되지 않았을 수 있어요.', style: noteStyle),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('다시 연결')),
+        ],
+      ),
+    ),
+  );
+}

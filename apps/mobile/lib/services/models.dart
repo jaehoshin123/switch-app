@@ -1,0 +1,152 @@
+/// 백엔드 응답 모양. services/backend/app/schemas.py와 맞춘다.
+library;
+
+typedef Json = Map<String, dynamic>;
+
+enum Track { word, sentence, exam, image }
+
+enum Rating {
+  again('못함'),
+  hard('애매함'),
+  good('잘함');
+
+  const Rating(this.label);
+  final String label;
+}
+
+const modes = {'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
+const scopes = {'learned': '학습한 구동사', 'all': '전체 구동사', 'review': '복습 필요', 'favorite': '즐겨찾기'};
+
+List<String> _strings(Object? value) => (value as List).cast<String>();
+
+class Answer {
+  Answer(Json json)
+    : answers = _strings(json['answers']),
+      typed = json['typed'] as String?,
+      verb = (json['target'] as Json?)?['verb'] as String?,
+      meaning = (json['target'] as Json?)?['meaning'] as String?,
+      form = (json['target'] as Json?)?['form'] as String?;
+
+  final List<String> answers;
+  final String? typed;
+  final String? verb;
+  final String? meaning;
+  final String? form;
+}
+
+class StudyCard {
+  StudyCard(Json json)
+    : id = json['id'] as String,
+      prompt = json['prompt'] as String,
+      imageSrc = (json['image'] as Json?)?['src'] as String?,
+      imageAlt = (json['image'] as Json?)?['alt'] as String?,
+      favorite = json['favorite'] as bool,
+      hint = json['hint'] as String?,
+      hintLevel = json['hintLevel'] as int,
+      learnedVerbs = _strings(json['learnedVerbs']),
+      answer = json['answer'] == null ? null : Answer(json['answer'] as Json);
+
+  final String id;
+  final String prompt;
+  final String? imageSrc;
+  final String? imageAlt;
+  final bool favorite;
+  final String? hint;
+  final int hintLevel;
+  final List<String> learnedVerbs;
+
+  /// 정답을 확인하기 전에는 서버가 보내지 않는다.
+  final Answer? answer;
+}
+
+class Filters {
+  Filters(Json json)
+    : mode = json['mode'] as String,
+      scope = json['scope'] as String,
+      topic = json['topic'] as String?,
+      difficulty = json['difficulty'] as int?,
+      pattern = json['pattern'] as String?,
+      favoritesOnly = json['favoritesOnly'] as bool,
+      goal = json['goal'] as int,
+      reviewRatio = json['reviewRatio'] as int;
+
+  final String mode;
+  final String scope;
+  final String? topic;
+  final int? difficulty;
+  final String? pattern;
+  final bool favoritesOnly;
+  final int goal;
+  final int reviewRatio;
+}
+
+class Study {
+  Study(Json json)
+    : card = json['card'] == null ? null : StudyCard(json['card'] as Json),
+      filters = Filters(json['filters'] as Json),
+      today = json['today'] as int,
+      freshCount = json['freshCount'] as int,
+      dueCount = json['dueCount'] as int,
+      total = json['total'] as int,
+      seenCount = json['seenCount'] as int,
+      topics = _strings(json['topics']),
+      patterns = _strings(json['patterns']);
+
+  final StudyCard? card;
+  final Filters filters;
+  final int today;
+  final int freshCount;
+  final int dueCount;
+  final int total;
+  final int seenCount;
+  final List<String> topics;
+  final List<String> patterns;
+}
+
+class Sense {
+  Sense(Json json)
+    : id = json['id'] as String,
+      verb = json['verb'] as String,
+      meaning = json['meaning'] as String,
+      usage = json['usage'] as String,
+      separable = json['separable'] as bool,
+      examples = [
+        for (final x in json['examples'] as List) (en: x['en'] as String, ko: x['ko'] as String),
+      ],
+      learned = json['learned'] as bool,
+      favorite = json['favorite'] as bool;
+
+  final String id;
+  final String verb;
+  final String meaning;
+  final String usage;
+  final bool separable;
+  final List<({String en, String ko})> examples;
+  final bool learned;
+  final bool favorite;
+}
+
+class Profile {
+  Profile(Json json)
+    : name = json['name'] as String,
+      email = json['email'] as String,
+      username = json['username'] as String,
+      createdAt = DateTime.parse(json['createdAt'] as String).toLocal();
+
+  final String name;
+  final String email;
+  final String username;
+  final DateTime createdAt;
+}
+
+class Account {
+  Account(Json json)
+    : profile = json['profile'] == null ? null : Profile(json['profile'] as Json),
+      answered = json['answered'] as int,
+      learned = json['learned'] as int;
+
+  /// 로그인하지 않았으면 null
+  final Profile? profile;
+  final int answered;
+  final int learned;
+}
