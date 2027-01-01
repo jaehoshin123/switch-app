@@ -26,6 +26,11 @@ android {
         versionName = flutter.versionName
     }
 
+    // 파일로 나눠 주기 쉽게 APK 크기를 줄인다.
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
