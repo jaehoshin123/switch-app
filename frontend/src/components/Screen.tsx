@@ -5,7 +5,8 @@ import { Icon } from "./icons";
 
 interface Props {
   title: string;
-  tabs?: ReactNode;
+  /** 앱 위를 덮는 화면이면 로고 대신 제목과 나가기 버튼을 보여 준다. */
+  onExit?: () => void;
   /** 없으면 설정 버튼을 감춘다. */
   settings: ReactNode;
   action: ReactNode;
@@ -13,20 +14,28 @@ interface Props {
 }
 
 /** 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창 */
-export function Screen({ title, tabs, settings, action, children }: Props) {
+export function Screen({ title, onExit, settings, action, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <header className="top">
-        <div className="brand">Switch</div>
+        {onExit ? (
+          <>
+            <button className="text-button exit-button" type="button" onClick={onExit}>나가기</button>
+            <h1>{title}</h1>
+          </>
+        ) : (
+          <>
+            <div className="brand">Switch</div>
+            {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
+            <h1 className="sr-only">{title}</h1>
+          </>
+        )}
         {settings && (
           <button className="icon-button settings-button" type="button" aria-label="필터와 설정" onClick={() => dialog.current?.showModal()}>
             <Icon name="sliders" />
           </button>
         )}
-        {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
-        <h1 className="sr-only">{title}</h1>
-        {tabs}
       </header>
       <main>{children}</main>
       <div className="actions">{action}</div>
@@ -54,9 +63,9 @@ export function Favorite({ on, onToggle }: { on: boolean; onToggle: () => void }
 }
 
 /** 아직 받은 데이터가 없을 때 */
-export function Waiting({ title, tabs, failed, onRetry }: { title: string; tabs?: ReactNode; failed: boolean; onRetry: () => void }) {
+export function Waiting({ title, onExit, failed, onRetry }: { title: string; onExit?: () => void; failed: boolean; onRetry: () => void }) {
   return (
-    <Screen title={title} tabs={tabs} settings={null} action={null}>
+    <Screen title={title} onExit={onExit} settings={null} action={null}>
       {failed ? (
         <div className="card empty">
           <p>서버에 연결하지 못했어요.</p>

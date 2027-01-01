@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useExamOpen } from "./ExamLayer";
 import { Icon } from "./icons";
 
 const TABS = [
@@ -14,9 +15,10 @@ const TABS = [
 
 export function BottomNav() {
   const now = usePathname();
+  const examOpen = useExamOpen();
   const path = now === "/" ? "/sentences" : now === "/login" || now === "/signup" ? "/me" : now;
   return (
-    <nav className="bottom-nav" aria-label="학습 메뉴">
+    <nav className="bottom-nav" aria-label="학습 메뉴" inert={examOpen}>
       {TABS.map((t) => (
         <Link key={t.href} href={t.href} className={t.icon === "user" ? "ring" : undefined} aria-current={path.startsWith(t.href) ? "page" : undefined}>
           <span className="nav-icon"><Icon name={t.icon} /></span>

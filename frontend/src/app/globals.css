@@ -28,6 +28,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 ul { list-style: none; padding: 0; }
 
 .app {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -44,10 +45,16 @@ ul { list-style: none; padding: 0; }
 .top { position: relative; flex: none; padding: 14px var(--pad) 18px; text-align: center; }
 .brand { font-size: 23px; line-height: 28px; font-weight: 700; color: var(--brand); letter-spacing: -.01em; }
 .settings-button { position: absolute; top: 6px; right: 8px; }
-.segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #edf1f7; }
-.top .segmented { margin-top: 18px; }
-.segmented button { min-height: 40px; border-radius: 9px; color: var(--muted); font-size: 16px; font-weight: 600; }
-.segmented [aria-pressed="true"] { background: #fff; color: var(--accent); box-shadow: 0 1px 3px #0a163326; }
+.top h1:not(.sr-only) { font-size: 20px; line-height: 28px; }
+.exit-button { position: absolute; top: 6px; left: 6px; }
+
+/* 앱 위를 덮는 화면 */
+.under { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.layer { position: absolute; inset: 0; z-index: 1; display: flex; padding-top: calc(12px + env(safe-area-inset-top)); background: #0a163373; animation: fade .2s; }
+.layer-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 20px 20px 0 0; background: var(--surface); padding-bottom: env(safe-area-inset-bottom); animation: rise .28s cubic-bezier(.2, .8, .2, 1); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .layer, .layer-panel { animation: none; } }
 
 /* 본문 */
 main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 2px var(--pad) 16px; }
@@ -155,7 +162,6 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
 /* 세로가 짧은 화면(작은 휴대폰, 가로 회전) */
 @media (max-height: 740px) {
   .top { padding: 10px var(--pad) 12px; }
-  .top .segmented { margin-top: 12px; }
   .verb { padding-bottom: 16px; }
   .verb h2 { font-size: 38px; }
   progress { margin-bottom: 14px; }
@@ -165,9 +171,8 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
 @media (max-height: 480px) {
   .top { padding: 6px var(--pad); }
   .brand { font-size: 18px; line-height: 24px; }
-  .settings-button { top: -4px; }
-  .top .segmented { margin-top: 6px; }
-  .segmented button { min-height: 32px; }
+  .settings-button, .exit-button { top: -4px; }
+  .layer { padding-top: 4px; }
   .prompt { font-size: 24px; }
   .primary, .ratings button { min-height: 46px; }
   .bottom-nav a { flex-direction: row; justify-content: center; min-height: 0; padding: 7px 0; }
@@ -205,7 +210,6 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .login::before, .login::after { content: ""; flex: 1; }
 .login::after { flex: 1.6; }
 .auth-logo { margin: 16px 0 36px; text-align: center; font-size: 40px; line-height: 1.2; font-weight: 700; color: var(--brand); letter-spacing: -.02em; }
-.auth-top h1 { font-size: 20px; line-height: 28px; }
 .auth-top .icon-button { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); color: var(--ink); }
 .auth-switch { margin-top: 20px; text-align: center; font-size: 16px; color: var(--muted); }
 .auth-switch a { display: inline-block; padding: 10px 4px; color: var(--accent); font-weight: 600; }

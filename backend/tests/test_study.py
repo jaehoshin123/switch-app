@@ -62,6 +62,8 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
 
 @pytest.mark.parametrize("track", ["word", "sentence", "exam", "image"])
 def test_answers_are_hidden_until_reveal(api, track):
+    if track == "exam":
+        filters(api, track, scope="all")
     response = api.get(f"/api/study/{track}")
     view = response.json()
     card = next(c for c in CARDS if c["id"] == view["card"]["id"])
@@ -109,10 +111,9 @@ def test_first_requests_at_the_same_time(api):
 
 
 def test_similar_expressions_are_not_consecutive(api):
-    read(api, "exam")
     for _ in range(15):
         api.delete("/api/progress")
-        read(api, "exam")
+        filters(api, "exam", scope="all")
         set_current("exam", "e02")
         assert answer(api, read(api, "exam"), track="exam")["card"]["id"] != "e03"
 
@@ -207,7 +208,8 @@ def test_typed_answer_is_recorded(api):
     assert typed == ["Hello", None]
 
 
-def test_senses_are_learned_separately_and_come_first_in_the_exam(api, clock):
+def test_senses_are_learned_separately_and_only_learned_ones_are_examined(api, clock):
+    assert read(api, "exam")["card"] is None
     assert api.put("/api/senses/get-over-1/learned").status_code == 204
     learned = [x["id"] for x in ok(api.get("/api/senses")) if x["learned"]]
     assert learned == ["get-over-1"]

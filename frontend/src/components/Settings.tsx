@@ -7,7 +7,7 @@ import type { Filters, LearnFilter, Mode, Scope, Sense, Study, Track } from "@/d
 
 export const MODES: Record<Mode, string> = { new: "신규", review: "복습", mixed: "혼합", random: "전체 랜덤" };
 export const SCOPES: Record<Scope, string> = {
-  learned: "학습한 구동사 먼저",
+  learned: "학습한 구동사",
   all: "전체 구동사",
   review: "복습 필요",
   favorite: "즐겨찾기",
@@ -125,8 +125,8 @@ export function StudySettings({ study, track, onChange, onReset }: {
           <input type="checkbox" checked={filters.favoritesOnly} onChange={(e) => onChange({ favoritesOnly: e.target.checked })} />
         </label>
       )}
-      <NumberField key={`goal-${filters.goal}`} label="오늘 목표 문제 수" min={1} max={1000} value={filters.goal}
-        onChange={(goal) => onChange({ goal })} />
+      {track !== "exam" && <NumberField key={`goal-${filters.goal}`} label="오늘 목표 문제 수" min={1} max={1000} value={filters.goal}
+        onChange={(goal) => onChange({ goal })} />}
       {track !== "exam" && filters.mode === "mixed" && (
         <NumberField key={`ratio-${filters.reviewRatio}`} label="복습 비율(%)" min={0} max={100} value={filters.reviewRatio}
           onChange={(reviewRatio) => onChange({ reviewRatio })} />
@@ -152,9 +152,9 @@ export function LearnSettings({ total, list, learn, onReset }: {
     <>
       <label className="search">
         <span>구동사나 뜻 검색</span>
-        <input type="search" value={learn.query} onChange={(e) => change({ query: e.target.value })} />
+        <input type="search" value={learn.query} onChange={(e) => change({ query: e.target.value, senseId: null })} />
       </label>
-      <Choices label="보기" options={LEARN} value={learn.filter} onChange={(filter) => change({ filter })} />
+      <Choices label="보기" options={LEARN} value={learn.filter} onChange={(filter) => change({ filter, senseId: null })} />
       <ul className="sense-list">
         {list.map((x) => (
           <li key={x.id}>

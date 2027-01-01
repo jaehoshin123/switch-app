@@ -68,6 +68,14 @@ def filtered(user: User, state: StudyState) -> Select[tuple[ContentItem]]:
         query = query.where(ContentItem.pattern == state.pattern)
     if state.favorites_only:
         query = query.where(is_favorite(user))
+    if state.track == Track.exam and state.scope == Scope.learned:
+        query = query.where(
+            exists().where(
+                SenseProgress.user_id == user.id,
+                SenseProgress.sense_id == ContentItem.sense_id,
+                SenseProgress.learned_at.is_not(None),
+            )
+        )
     return query
 
 
@@ -106,16 +114,8 @@ def pick_next(db: Session, user: User, state: StudyState, now: datetime) -> Cont
                     SenseFavorite.user_id == user.id, SenseFavorite.sense_id == ContentItem.sense_id
                 )
                 return pick(pool.where(unseen, or_(is_favorite(user), sense_favorite)))
-            case Scope.all:
-                return pick(pool.where(or_(fresh, due)))
             case _:
-                # 학습 완료한 구동사를 먼저, 다 풀었으면 나머지
-                learned = exists().where(
-                    SenseProgress.user_id == user.id,
-                    SenseProgress.sense_id == ContentItem.sense_id,
-                    SenseProgress.learned_at.is_not(None),
-                )
-                return pick(pool.where(or_(fresh, due)), learned.desc())
+                return pick(pool.where(or_(fresh, due)))
 
     match state.mode:
         case Mode.review:

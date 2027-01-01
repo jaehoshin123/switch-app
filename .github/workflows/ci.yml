@@ -81,7 +81,7 @@ jobs:
       - run: docker compose up -d --build --wait --wait-timeout 180
       - name: 화면과 API 확인
         run: |
-          for page in "" words sentences phrasal-verbs images; do curl -fsS -o /dev/null "http://127.0.0.1:3000/$page"; done
+          for page in "" words sentences phrasal-verbs phrasal-verbs/exam images; do curl -fsS -o /dev/null "http://127.0.0.1:3000/$page"; done
           curl -fsS http://127.0.0.1:3000/api/study/sentence | grep -q '"card":{"id"'
       - if: failure()
         run: docker compose logs --no-color

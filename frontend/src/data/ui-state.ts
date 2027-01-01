@@ -11,7 +11,6 @@ interface Work {
 }
 
 interface UiState {
-  verbTab: "learn" | "exam";
   learn: { senseId: string | null; filter: LearnFilter; query: string };
   /** 탭마다 지금 문제에서 입력하던 내용 */
   work: Partial<Record<Track, Work>>;
@@ -19,7 +18,6 @@ interface UiState {
 
 const KEY = "switch.ui.v1";
 const initial: UiState = {
-  verbTab: "learn",
   learn: { senseId: null, filter: "all", query: "" },
   work: {},
 };

@@ -10,7 +10,7 @@ import { MODES, SCOPES, StudySettings } from "./Settings";
 
 const RATINGS: [Rating, string][] = [["again", "못함"], ["hard", "애매함"], ["good", "잘함"]];
 
-export function StudyScreen({ track, title, tabs }: { track: Track; title: string; tabs?: ReactNode }) {
+export function StudyScreen({ track, title, onExit }: { track: Track; title: string; onExit?: () => void }) {
   const ui = useUi();
   const api = useStudy(track);
   const { study, failed, reload } = api;
@@ -41,9 +41,10 @@ export function StudyScreen({ track, title, tabs }: { track: Track; title: strin
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!study || !ui) return <Waiting title={title} tabs={tabs} failed={failed} onRetry={reload} />;
+  if (!study || !ui) return <Waiting title={title} onExit={onExit} failed={failed} onRetry={reload} />;
 
   const { filters, today } = study;
+  const goal = track === "exam" ? today + examLeft(study) : filters.goal;
   const action = !card ? null : card.answer ? (
     <div className="ratings" role="group" aria-label="얼마나 잘 말했나요?">
       {RATINGS.map(([id, label]) => (
@@ -55,14 +56,14 @@ export function StudyScreen({ track, title, tabs }: { track: Track; title: strin
   );
 
   return (
-    <Screen title={title} tabs={tabs} action={action}
+    <Screen title={title} onExit={onExit} action={action}
       settings={<StudySettings study={study} track={track} onChange={api.setFilters} onReset={reload} />}>
       {failed && <Offline onRetry={reload} />}
       <div className="progress-row">
         <span>{track === "exam" ? SCOPES[filters.scope] : MODES[filters.mode]}</span>
-        <span aria-label={`오늘 ${today}문제, 목표 ${filters.goal}문제`}><b>{today}</b> / {filters.goal.toLocaleString("ko-KR")}</span>
+        <span aria-label={`오늘 ${today}문제, 전체 ${goal}문제`}><b>{today}</b> / {goal.toLocaleString("ko-KR")}</span>
       </div>
-      <progress value={Math.min(today, filters.goal)} max={filters.goal} aria-label="오늘 진행도" />
+      <progress value={Math.min(today, goal)} max={Math.max(goal, 1)} aria-label="오늘 진행도" />
       {card ? (
         <StudyCard key={card.id} card={card} word={track === "word"}
           favorite={<Favorite on={card.favorite} onToggle={() => api.setFavorite(card.id, !card.favorite)} />}
@@ -86,11 +87,14 @@ export function StudyScreen({ track, title, tabs }: { track: Track; title: strin
             />
           )} />
       ) : (
-        <Empty study={study} track={track} onChange={api.setFilters} onRestart={api.restart} />
+        <Empty study={study} track={track} onChange={api.setFilters} onRestart={api.restart} onExit={onExit} />
       )}
     </Screen>
   );
 }
+
+/** 시험에서 지금 풀 수 있는 문제 수 */
+const examLeft = ({ filters, freshCount, dueCount }: Study) => (filters.scope === "review" ? 0 : freshCount) + dueCount;
 
 function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHint }: {
   card: Card;
@@ -174,17 +178,19 @@ function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHi
   );
 }
 
-function Empty({ study, track, onChange, onRestart }: {
+function Empty({ study, track, onChange, onRestart, onExit }: {
   study: Study;
   track: Track;
   onChange: (filters: Partial<Filters>) => void;
   onRestart: () => void;
+  onExit?: () => void;
 }) {
   const { mode, scope } = study.filters;
   const repeatable = track === "exam" ? scope === "favorite" : mode === "random";
   const reviewing = track === "exam" ? scope === "review" : mode === "review";
   let message = "이 조건에서 풀 수 있는 새 문제를 모두 마쳤어요.";
-  if (reviewing) message = "지금 복습할 문제가 없어요.";
+  if (track === "exam" && scope === "learned") message = "지금 볼 시험 문제가 없어요. 구동사를 더 학습하거나 복습할 때가 되면 다시 나와요.";
+  else if (reviewing) message = "지금 복습할 문제가 없어요.";
   else if (repeatable) message = study.seenCount ? "이번 세션의 문제를 모두 풀었어요." : "조건에 맞는 문제가 없어요.";
 
   return (
@@ -193,7 +199,9 @@ function Empty({ study, track, onChange, onRestart }: {
       {repeatable && study.seenCount > 0 ? (
         <button type="button" className="text-button" onClick={onRestart}>처음부터 다시 풀기</button>
       ) : track === "exam" ? (
-        scope !== "all" && <button type="button" className="text-button" onClick={() => onChange({ scope: "all" })}>전체 구동사로 풀기</button>
+        scope === "learned"
+          ? <button type="button" className="text-button" onClick={onExit}>학습으로 돌아가기</button>
+          : <button type="button" className="text-button" onClick={() => onChange({ scope: "learned" })}>학습한 구동사로 풀기</button>
       ) : (
         mode !== "random" && <button type="button" className="text-button" onClick={() => onChange({ mode: "random" })}>전체 랜덤으로 풀기</button>
       )}
