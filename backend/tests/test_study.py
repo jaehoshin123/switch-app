@@ -60,7 +60,7 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
     assert view["dueCount"] == len(seen)
 
 
-@pytest.mark.parametrize("track", ["sentence", "exam", "image"])
+@pytest.mark.parametrize("track", ["word", "sentence", "exam", "image"])
 def test_answers_are_hidden_until_reveal(api, track):
     response = api.get(f"/api/study/{track}")
     view = response.json()
@@ -274,7 +274,7 @@ def test_sample_content_links(api):
     assert linked == {x["id"] for x in SENSES}
     public = seed.SEEDS.parent.parent / "frontend" / "public"
     for card in CARDS:
-        assert len(card["answers"]) >= 2
+        assert len(card["answers"]) >= (1 if card["track"] == "word" else 2)
         if "image" in card:
             assert (public / card["image"]["src"].lstrip("/")).exists()
 

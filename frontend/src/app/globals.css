@@ -116,15 +116,15 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .text-button.danger { color: var(--danger); }
 
 /* 하단 탭 */
-.bottom-nav { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.bottom-nav { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 76px; padding: 13px 0 4px; color: var(--muted); font-size: 11.5px; line-height: 14px; letter-spacing: -.03em; font-weight: 600; text-align: center; text-decoration: none; }
 .bottom-nav a:focus-visible { outline-offset: -3px; }
-.nav-icon { display: grid; place-items: center; width: 32px; height: 32px; }
+.nav-label { text-wrap: balance; }
+.nav-icon { display: grid; place-items: center; width: 28px; height: 28px; }
 .bottom-nav .icon { width: 28px; height: 28px; stroke-width: 1.6; }
-.bottom-nav .ring { position: relative; isolation: isolate; min-height: 76px; padding: 0; gap: 1px; font-size: 11.5px; line-height: 14px; letter-spacing: -.02em; }
-.ring::before { content: ""; position: absolute; top: 50%; left: 50%; z-index: -1; width: 68px; height: 68px; transform: translate(-50%, -50%); border: 1.5px solid #c3ccdb; border-radius: 50%; background: #f3f6fb; }
+.bottom-nav .ring { position: relative; isolation: isolate; gap: 1px; }
+.ring::before { content: ""; box-sizing: border-box; position: absolute; top: 50%; left: 50%; z-index: -1; width: min(70px, 100% - 2px); aspect-ratio: 1; transform: translate(-50%, -50%); border: 1.5px solid #c3ccdb; border-radius: 50%; background: #f3f6fb; }
 .ring[aria-current]::before { border-color: var(--accent); background: var(--accent-soft); }
-.ring .nav-icon { width: 28px; height: 28px; }
 .bottom-nav [aria-current] { color: var(--accent); }
 
 /* 설정 창 */
@@ -170,9 +170,9 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
   .segmented button { min-height: 32px; }
   .prompt { font-size: 24px; }
   .primary, .ratings button { min-height: 46px; }
-  .bottom-nav a { flex-direction: row; padding: 6px 0; }
-  .bottom-nav .ring { min-height: 0; gap: 4px; }
-  .ring::before { width: 110px; height: 36px; border-radius: 18px; }
+  .bottom-nav a { flex-direction: row; justify-content: center; min-height: 0; padding: 7px 0; }
+  .bottom-nav .icon, .nav-icon { width: 22px; height: 22px; }
+  .ring::before { width: calc(100% - 4px); height: 34px; aspect-ratio: auto; border-radius: 17px; }
   .photo img { max-height: 45dvh; object-fit: contain; }
 }
 

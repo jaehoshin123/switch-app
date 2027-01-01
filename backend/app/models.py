@@ -18,6 +18,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Track(StrEnum):
+    word = "word"
     sentence = "sentence"
     exam = "exam"
     image = "image"

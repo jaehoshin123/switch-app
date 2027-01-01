@@ -86,7 +86,7 @@ function Reset({ onDone }: { onDone: () => void }) {
     <button type="button" className="text-button danger" onClick={() => setStep("asking")}>학습 기록 초기화</button>
   ) : (
     <div className="reset">
-      <p>세 탭의 학습 기록, 즐겨찾기, 설정이 모두 지워지고 되돌릴 수 없어요.</p>
+      <p>모든 탭의 학습 기록, 즐겨찾기, 설정이 모두 지워지고 되돌릴 수 없어요.</p>
       {step === "failed" && <p role="alert">지우지 못했어요. 서버 연결을 확인해 주세요.</p>}
       <button type="button" className="text-button" onClick={() => setStep("idle")}>취소</button>
       <button type="button" className="text-button danger" onClick={reset}>모두 지우기</button>
@@ -116,8 +116,8 @@ export function StudySettings({ study, track, onChange, onReset }: {
       <Select label="주제" value={filters.topic ?? ""} options={list(study.topics)} onChange={(v) => onChange({ topic: v || null })} />
       <Select label="난이도" value={String(filters.difficulty ?? "")} options={[ALL, ["1", "쉬움"], ["2", "보통"], ["3", "어려움"]]}
         onChange={(v) => onChange({ difficulty: v ? Number(v) : null })} />
-      {track === "sentence" && (
-        <Select label="문장 구조" value={filters.pattern ?? ""} options={list(study.patterns)} onChange={(v) => onChange({ pattern: v || null })} />
+      {(track === "sentence" || track === "word") && (
+        <Select label={track === "word" ? "품사" : "문장 구조"} value={filters.pattern ?? ""} options={list(study.patterns)} onChange={(v) => onChange({ pattern: v || null })} />
       )}
       {track !== "exam" && (
         <label className="field">
@@ -135,7 +135,7 @@ export function StudySettings({ study, track, onChange, onReset }: {
         <div><dt>남은 신규</dt><dd>{study.freshCount}</dd></div>
         <div><dt>지금 복습할 문제</dt><dd>{study.dueCount}</dd></div>
       </dl>
-      <SampleNote count={study.total} unit="문제" />
+      <SampleNote count={study.total} unit={track === "word" ? "단어" : "문제"} />
       <Reset onDone={onReset} />
     </>
   );

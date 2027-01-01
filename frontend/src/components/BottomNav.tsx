@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { Icon } from "./icons";
 
 const TABS = [
-  { href: "/sentences", label: "한영 전환", icon: "swap" },
+  { href: "/words", label: "영단어", icon: "word" },
+  { href: "/sentences", label: "문장 한영 전환", icon: "swap" },
   { href: "/phrasal-verbs", label: "구동사", icon: "book" },
   { href: "/images", label: "이미지 전환", icon: "image" },
   { href: "/me", label: "마이페이지", icon: "user" },
@@ -19,7 +20,7 @@ export function BottomNav() {
       {TABS.map((t) => (
         <Link key={t.href} href={t.href} className={t.icon === "user" ? "ring" : undefined} aria-current={path.startsWith(t.href) ? "page" : undefined}>
           <span className="nav-icon"><Icon name={t.icon} /></span>
-          {t.label}
+          <span className="nav-label">{t.label}</span>
         </Link>
       ))}
     </nav>

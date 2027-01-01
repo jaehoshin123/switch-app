@@ -1,4 +1,4 @@
-"""세 가지 연습(문장, 활용 시험, 이미지)의 학습 흐름"""
+"""네 가지 연습(영단어, 문장, 활용 시험, 이미지)의 학습 흐름"""
 
 from datetime import datetime
 from typing import Annotated
@@ -29,7 +29,7 @@ from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, schedule
 router = APIRouter(prefix="/api/study", tags=["study"])
 
 HINT_VERBS = 4
-DEFAULT_GOALS = {Track.sentence: 1000, Track.exam: 200, Track.image: 100}
+DEFAULT_GOALS = {Track.word: 100, Track.sentence: 1000, Track.exam: 200, Track.image: 100}
 
 
 def locked_state(track: Track, db: Db, user: CurrentUser) -> StudyState:

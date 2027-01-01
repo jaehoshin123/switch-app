@@ -2,6 +2,12 @@
 const normalize = (word: string) =>
   word.normalize("NFKC").toLowerCase().replace(/[‘’]/g, "'").replace(/[^\p{L}\p{N}']/gu, "");
 
+/** 대소문자와 띄어쓰기 차이는 무시하고 정답 중 하나와 같은지 본다. */
+export const sameAsAny = (answers: string[], typed: string) => {
+  const flat = (text: string) => text.split(/[\s-]+/).map(normalize).join("");
+  return answers.some((a) => flat(a) === flat(typed));
+};
+
 export function matchWords(answer: string, typed: string): { word: string; same: boolean }[] {
   const words = answer.split(/\s+/).filter(Boolean);
   const a = words.map(normalize);

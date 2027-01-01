@@ -3,7 +3,7 @@
 import { Fragment, useEffect, type ReactNode } from "react";
 import { useStudy } from "@/data/api";
 import { patchWork, useUi, workFor } from "@/data/ui-state";
-import { matchWords } from "@/domain/compare";
+import { matchWords, sameAsAny } from "@/domain/compare";
 import type { Card, Filters, Rating, Study, Track } from "@/domain/types";
 import { Favorite, Offline, Screen, Waiting } from "./Screen";
 import { MODES, SCOPES, StudySettings } from "./Settings";
@@ -64,16 +64,16 @@ export function StudyScreen({ track, title, tabs }: { track: Track; title: strin
       </div>
       <progress value={Math.min(today, filters.goal)} max={filters.goal} aria-label="오늘 진행도" />
       {card ? (
-        <StudyCard key={card.id} card={card}
+        <StudyCard key={card.id} card={card} word={track === "word"}
           favorite={<Favorite on={card.favorite} onToggle={() => api.setFavorite(card.id, !card.favorite)} />}
           usedTarget={work.usedTarget}
           onUsedTarget={(usedTarget) => patchWork(track, card.id, { usedTarget })}
           onHint={() => api.hint(card.id)}
-          input={track === "sentence" && (
+          input={(track === "sentence" || track === "word") && (
             <textarea
-              className="draft" lang="en" rows={2} maxLength={300}
-              aria-label="영어로 입력(선택)" placeholder="영어로 써 보세요 (선택)"
-              autoCapitalize="sentences" autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"
+              className="draft" lang="en" rows={track === "word" ? 1 : 2} maxLength={300}
+              aria-label="영어로 입력(선택)" placeholder={track === "word" ? "영단어를 써 보세요 (선택)" : "영어로 써 보세요 (선택)"}
+              autoCapitalize={track === "word" ? "none" : "sentences"} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               // 직전 문제를 입력으로 풀었다면 바로 이어서 쓸 수 있게 한다(화면 키보드가 뜨는 기기는 제외).
               autoFocus={study.lastTyped && matchMedia("(pointer: fine)").matches}
               value={work.draft}
@@ -92,8 +92,9 @@ export function StudyScreen({ track, title, tabs }: { track: Track; title: strin
   );
 }
 
-function StudyCard({ card, favorite, input, usedTarget, onUsedTarget, onHint }: {
+function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHint }: {
   card: Card;
+  word: boolean;
   favorite: ReactNode;
   input: ReactNode;
   usedTarget: boolean;
@@ -131,8 +132,10 @@ function StudyCard({ card, favorite, input, usedTarget, onUsedTarget, onHint }: 
           </li>
         ))}
       </ul>
-      {answer.typed && <p className="note"><mark>색칠한 단어</mark>는 내 답에도 있어요.</p>}
-      <p className="note">{card.image ? "이 밖에도 여러 가지로 표현할 수 있어요." : "뜻이 통하면 다른 표현도 좋아요."}</p>
+      {answer.typed && (word
+        ? <p className="note">{sameAsAny(answer.answers, answer.typed) ? "정답과 같아요." : "정답과 달라요. 철자를 비교해 보세요."}</p>
+        : <p className="note"><mark>색칠한 단어</mark>는 내 답에도 있어요.</p>)}
+      <p className="note">{word ? "비슷한 뜻의 다른 단어도 있을 수 있어요." : card.image ? "이 밖에도 여러 가지로 표현할 수 있어요." : "뜻이 통하면 다른 표현도 좋아요."}</p>
     </section>
   );
 

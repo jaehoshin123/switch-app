@@ -1,5 +1,5 @@
 // 백엔드 응답 모양. backend/app/schemas.py와 맞춘다.
-export type Track = "sentence" | "exam" | "image";
+export type Track = "word" | "sentence" | "exam" | "image";
 export type Rating = "again" | "hard" | "good";
 export type Mode = "new" | "review" | "mixed" | "random";
 export type Scope = "learned" | "all" | "review" | "favorite";
