@@ -69,7 +69,7 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 5px
 progress::-moz-progress-bar { background: var(--accent); border-radius: 5px; }
 
 /* 카드는 화면을 따라 끝없이 늘어나지 않는다. */
-.card { position: relative; flex: none; min-height: clamp(0px, var(--app-h) - 300px, 410px); border: 1px solid var(--line); border-radius: var(--radius); padding: 52px 20px 20px; }
+.card { position: relative; flex: none; min-height: clamp(0px, var(--app-h) - 300px, 460px); border: 1px solid var(--line); border-radius: var(--radius); padding: 52px 20px 20px; }
 .favorite { position: absolute; top: 4px; right: 4px; }
 .favorite[aria-pressed="true"] { color: var(--accent); }
 .prompt-card, .empty { display: flex; flex-direction: column; justify-content: center; text-align: center; }
@@ -168,9 +168,9 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
 
 /* 세로가 짧은 화면(작은 휴대폰, 가로 회전) */
 @media (min-width: 481px) and (min-height: 800px), (min-height: 1000px) {
-  :root { --app-h: 720px; }
+  :root { --app-h: min(800px, 100dvh - 32px); }
   body { display: grid; align-items: center; }
-  .app { width: 100%; overflow: hidden; border-radius: 24px; }
+  .app { width: 100%; max-width: 430px; overflow: hidden; border-radius: 24px; }
   .sheet { margin: auto; border-radius: 20px; }
 }
 @media (max-height: 740px) {
