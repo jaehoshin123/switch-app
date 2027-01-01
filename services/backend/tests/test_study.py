@@ -274,7 +274,7 @@ def test_duplicate_sentence_is_rejected():
 def test_sample_content_links(api):
     linked = {c["sense"] for c in CARDS if c["track"] == "exam"}
     assert linked == {x["id"] for x in SENSES}
-    public = seed.SEEDS.parent.parent / "frontend" / "public"
+    public = seed.SEEDS.parents[2] / "apps" / "web" / "public"
     for card in CARDS:
         assert len(card["answers"]) >= (1 if card["track"] == "word" else 2)
         if "image" in card:

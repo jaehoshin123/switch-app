@@ -15,7 +15,7 @@ BACKEND = Path(__file__).parent.parent
 def base_url():
     if url := os.environ.get("DATABASE_URL"):
         return make_url(url)
-    env = dotenv_values(BACKEND.parent / ".env")
+    env = dotenv_values(BACKEND.parents[1] / ".env")
     return make_url("postgresql+psycopg://switch@127.0.0.1/switch").set(
         password=env["POSTGRES_PASSWORD"], port=int(env.get("DB_PORT") or 5433)
     )

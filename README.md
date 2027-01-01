@@ -1,6 +1,8 @@
 # Switch
 
-[![CI](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml)
+[![web](https://github.com/jaehoshin123/switch-app/actions/workflows/web.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/web.yml)
+[![backend](https://github.com/jaehoshin123/switch-app/actions/workflows/backend.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/backend.yml)
+[![compose](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml)
 
 아는 영어를 바로 말로 꺼내는 연습 앱. 영단어, 문장 한영 전환, 구동사, 이미지 전환, 마이페이지 다섯 탭으로 되어 있다.
 
@@ -22,40 +24,42 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 
 ## 구조
 
-브라우저 → Next.js(`frontend`, `/api`를 넘겨줌) → FastAPI(`backend`) → PostgreSQL(`database`)
+브라우저 → Next.js(`apps/web`, `/api`를 넘겨줌) → FastAPI(`services/backend`) → PostgreSQL(`database`)
+
+한 저장소에 모아 두고, 빌드와 검사는 앱마다 따로 돌린다. 화면 앱은 `apps/`, 서버는 `services/`에 둔다.
 
 | 위치 | 내용 |
 |---|---|
-| `backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
-| `backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 평가, 필터 |
-| `backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
-| `frontend/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`) 화면 |
-| `backend/app/account.py` | 가입, 로그인, 사용자 식별 |
-| `backend/app/models.py`, `backend/migrations` | DB 구조 |
-| `backend/seeds` | 예시 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |
-| `frontend/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
-| `frontend/src/components` | 화면 |
+| `services/backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
+| `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 평가, 필터 |
+| `services/backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
+| `apps/web/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`) 화면 |
+| `services/backend/app/account.py` | 가입, 로그인, 사용자 식별 |
+| `services/backend/app/models.py`, `services/backend/migrations` | DB 구조 |
+| `services/backend/seeds` | 예시 단어 40, 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |
+| `apps/web/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
+| `apps/web/src/components` | 화면 |
 
 정답은 확인 버튼을 누른 뒤에만 서버가 보낸다.
 
 ## 개발
 
-화면을 고칠 때는 프런트만 따로 켜면 바로 반영된다.
+화면을 고칠 때는 웹만 따로 켜면 바로 반영된다.
 
 ```powershell
-docker compose stop frontend
-cd frontend
+docker compose stop web
+cd apps/web
 npm install
 npm run dev
 ```
 
 | 검사 | 명령 |
 |---|---|
-| 프런트 | `frontend`에서 `npm test`, `npm run typecheck`, `npm run build` |
-| 백엔드 | `docker compose up -d --wait database` 후 `backend`에서 `uv run pytest`, `uv run ruff check .` |
-| DB 구조 변경 | `DATABASE_URL`을 지정하고 `backend`에서 `uv run alembic revision --autogenerate -m "설명"` |
+| 웹 | `apps/web`에서 `npm test`, `npm run typecheck`, `npm run build` |
+| 백엔드 | `docker compose up -d --wait database` 후 `services/backend`에서 `uv run pytest`, `uv run ruff check .` |
+| DB 구조 변경 | `DATABASE_URL`을 지정하고 `services/backend`에서 `uv run alembic revision --autogenerate -m "설명"` |
 
-백엔드 테스트는 `switch_test`라는 별도 DB를 만들어 쓰고 지운다. push하면 GitHub Actions가 같은 검사와 Docker 전체 실행을 돌린다.
+백엔드 테스트는 `switch_test`라는 별도 DB를 만들어 쓰고 지운다. push하면 GitHub Actions가 바뀐 쪽만 검사한다(`web.yml`, `backend.yml`). 둘 중 하나라도 바뀌면 Docker 전체 실행도 확인한다(`compose.yml`).
 
 키보드: 스페이스바(입력 중에는 Enter) 정답 확인, 1·2·3 못함·애매함·잘함, 구동사 학습에서 좌우 방향키 이동
 

@@ -1,0 +1,53 @@
+name: backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - services/backend/**
+      - apps/web/public/**
+      - .github/workflows/backend.yml
+  pull_request:
+    paths:
+      - services/backend/**
+      - apps/web/public/**
+      - .github/workflows/backend.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 같은 브랜치에 새로 올리면 이전 실행은 멈춘다.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 백엔드
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/backend
+    services:
+      database:
+        image: pgvector/pgvector:1.0.0-pg18
+        env:
+          POSTGRES_USER: switch
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: switch
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U switch -h 127.0.0.1" --health-interval 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql+psycopg://switch:ci-only@127.0.0.1:5432/switch
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: pipx install uv==0.10.2
+      - run: uv sync --locked
+      - run: uv run ruff check . && uv run ruff format --check .
+      - name: DB 구조와 모델이 같은지 확인
+        run: uv run alembic upgrade head && uv run alembic check
+      - run: uv run pytest -q

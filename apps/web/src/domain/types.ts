@@ -1,4 +1,4 @@
-// 백엔드 응답 모양. backend/app/schemas.py와 맞춘다.
+// 백엔드 응답 모양. services/backend/app/schemas.py와 맞춘다.
 export type Track = "word" | "sentence" | "exam" | "image";
 export type Rating = "again" | "hard" | "good";
 export type Mode = "new" | "review" | "mixed" | "random";

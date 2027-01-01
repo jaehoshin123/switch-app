@@ -1,7 +1,7 @@
 name: switch-app
 
 x-backend: &backend
-  build: ./backend
+  build: ./services/backend
   image: switch-app-backend
   environment:
     DATABASE_URL: postgresql+psycopg://switch:${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 넣으세요}@database:5432/switch
@@ -46,14 +46,14 @@ services:
       retries: 10
     restart: unless-stopped
 
-  frontend:
-    build: ./frontend
-    image: switch-app-frontend
+  web:
+    build: ./apps/web
+    image: switch-app-web
     depends_on:
       backend:
         condition: service_healthy
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s

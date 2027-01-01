@@ -1,0 +1,45 @@
+name: compose
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/web/**
+      - services/backend/**
+      - docker-compose.yml
+      - .env.example
+      - .github/workflows/compose.yml
+  pull_request:
+    paths:
+      - apps/web/**
+      - services/backend/**
+      - docker-compose.yml
+      - .env.example
+      - .github/workflows/compose.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 같은 브랜치에 새로 올리면 이전 실행은 멈춘다.
+concurrency:
+  group: compose-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Docker로 전체 실행
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sed 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only/' .env.example > .env
+      - run: docker compose up -d --build --wait --wait-timeout 180
+      - name: 화면과 API 확인
+        run: |
+          for page in "" words sentences phrasal-verbs phrasal-verbs/exam images; do curl -fsS -o /dev/null "http://127.0.0.1:3000/$page"; done
+          curl -fsS http://127.0.0.1:3000/api/study/sentence | grep -q '"card":{"id"'
+      - if: failure()
+        run: docker compose logs --no-color
