@@ -3,6 +3,7 @@
 [![web](https://github.com/jaehoshin123/switch-app/actions/workflows/web.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/web.yml)
 [![backend](https://github.com/jaehoshin123/switch-app/actions/workflows/backend.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/backend.yml)
 [![compose](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml)
+[![android](https://github.com/jaehoshin123/switch-app/actions/workflows/android.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/android.yml)
 
 아는 영어를 바로 말로 꺼내는 연습 앱. 영단어, 문장 한영 전환, 구동사, 이미지 전환, 마이페이지 다섯 탭으로 되어 있다.
 
@@ -26,6 +27,8 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 
 브라우저 → Next.js(`apps/web`, `/api`를 넘겨줌) → FastAPI(`services/backend`) → PostgreSQL(`database`)
 
+안드로이드 앱(`apps/mobile`, Flutter) → FastAPI. 웹과 같은 API를 쓴다.
+
 한 저장소에 모아 두고, 빌드와 검사는 앱마다 따로 돌린다. 화면 앱은 `apps/`, 서버는 `services/`에 둔다.
 
 | 위치 | 내용 |
@@ -40,6 +43,7 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 | `services/backend/media` | 이미지 문제의 그림. `/api/media`로 내보낸다 |
 | `apps/web/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
 | `apps/web/src/components` | 화면 |
+| `apps/mobile` | 안드로이드 앱. 자세한 위치는 [여기](apps/mobile/README.md)에 있다 |
 
 정답은 확인 버튼을 누른 뒤에만 서버가 보낸다.
 
@@ -54,13 +58,26 @@ npm install
 npm run dev
 ```
 
+### 안드로이드 앱
+
+Flutter 3.50, JDK 21, Android SDK 36이 필요하다. 서버를 켠 상태에서 에뮬레이터를 띄우거나 USB 디버깅을 켠 휴대폰을 연결한 뒤 실행한다.
+
+```powershell
+adb reverse tcp:8000 tcp:8000   # 기기의 8000번 포트를 이 PC의 서버에 잇는다. 다시 연결하면 또 해야 한다
+cd apps/mobile
+flutter run
+```
+
+서버를 외부에 열지 않아도 된다. 다른 서버를 쓰려면 `--dart-define=API_URL=https://주소`를 붙인다. http 접속은 개발용 빌드에서만 된다.
+
 | 검사 | 명령 |
 |---|---|
 | 웹 | `apps/web`에서 `npm test`, `npm run typecheck`, `npm run build` |
+| 안드로이드 | `apps/mobile`에서 `flutter analyze`, `flutter test`, `flutter build apk --debug` |
 | 백엔드 | `docker compose up -d --wait database` 후 `services/backend`에서 `uv run pytest`, `uv run ruff check .` |
 | DB 구조 변경 | `DATABASE_URL`을 지정하고 `services/backend`에서 `uv run alembic revision --autogenerate -m "설명"` |
 
-백엔드 테스트는 `switch_test`라는 별도 DB를 만들어 쓰고 지운다. push하면 GitHub Actions가 바뀐 쪽만 검사한다(`web.yml`, `backend.yml`). 둘 중 하나라도 바뀌면 Docker 전체 실행도 확인한다(`compose.yml`).
+백엔드 테스트는 `switch_test`라는 별도 DB를 만들어 쓰고 지운다. push하면 GitHub Actions가 바뀐 쪽만 검사한다(`web.yml`, `backend.yml`, `android.yml`). 웹이나 백엔드가 바뀌면 Docker 전체 실행도 확인한다(`compose.yml`).
 
 키보드: 스페이스바(입력 중에는 Enter) 정답 확인, 1·2·3 못함·애매함·잘함, 구동사 학습에서 좌우 방향키 이동
 
@@ -78,4 +95,4 @@ npm run dev
 
 ## 아직 없는 것
 
-비밀번호 찾기와 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS/Android 앱
+비밀번호 찾기와 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명

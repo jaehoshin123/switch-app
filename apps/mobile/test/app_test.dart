@@ -129,6 +129,7 @@ void main() {
 
   testWidgets('문장을 쓰고 정답과 비교한 뒤 평가하면 다음 문제로 넘어간다', (tester) async {
     await open(tester);
+    expect(tester.getRect(find.byTooltip('필터와 설정')).right, greaterThan(400));
     await tester.enterText(find.byType(TextField), 'I forgot it');
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();

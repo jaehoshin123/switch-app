@@ -48,6 +48,7 @@ class AppFrame extends StatelessWidget {
     children: [
       SizedBox(
         height: 60,
+        width: double.infinity,
         child: Stack(
           alignment: Alignment.center,
           children: [

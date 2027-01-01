@@ -194,12 +194,16 @@ class _LabeledFieldState extends State<LabeledField> {
               counterText: '',
               helperText: widget.hint,
               suffixIcon: widget.secret
-                  ? IconButton(
-                      tooltip: _shown ? '${widget.label} 숨기기' : '${widget.label} 표시',
-                      onPressed: () => setState(() => _shown = !_shown),
-                      icon: Icon(
-                        _shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                        color: AppColors.muted,
+                  // 키보드의 다음 버튼이 이 버튼을 건너뛰고 다음 칸으로 가게 한다.
+                  ? FocusTraversalGroup(
+                      descendantsAreTraversable: false,
+                      child: IconButton(
+                        tooltip: _shown ? '${widget.label} 숨기기' : '${widget.label} 표시',
+                        onPressed: () => setState(() => _shown = !_shown),
+                        icon: Icon(
+                          _shown ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                          color: AppColors.muted,
+                        ),
                       ),
                     )
                   : null,
