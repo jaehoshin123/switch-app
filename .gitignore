@@ -1,0 +1,12 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+
+# 공개하지 않는 기획 문서와 시안(PC에만 보관)
+docs/requirements.md
+docs/ui-reference.png
+docs/first-version.png
