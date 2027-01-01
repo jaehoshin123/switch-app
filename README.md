@@ -18,7 +18,7 @@ npm run dev
 
 브라우저에서 http://localhost:3000 을 연다.
 
-push하면 GitHub Actions가 테스트, 타입 검사, 빌드를 자동으로 돌린다(`.github/workflows/ci.yml`).
+push하면 GitHub Actions가 테스트, 타입 검사, 빌드를 자동으로 돌리고, `main`이 모두 통과하면 GitHub Pages(https://jaehoshin123.github.io/switch-app/)에 배포한다(`.github/workflows/ci.yml`).
 
 직접 검사: `npm test`(출제·복습 규칙), `npm run typecheck`, `npm run build`
 
@@ -37,7 +37,7 @@ push하면 GitHub Actions가 테스트, 타입 검사, 빌드를 자동으로 �
 
 ## 임시로 정한 것
 
-- 로그인 없음. 기록은 사용하는 브라우저에만 남는다.
+- 로그인 없음. 기록은 사용하는 브라우저에만 남는다. 배포된 주소와 localhost의 기록도 서로 다르다.
 - 신규 문제: 자가 평가를 한 번도 하지 않은 문제. 문제를 보기만 한 것은 신규로 남는다.
 - 복습 간격: 못함 10분, 애매함 4시간, 잘함 1일 → 3일 → 7일 → 14일
 - 하루 목표 기본값: 한영 1,000 / 활용 시험 200 / 이미지 100. 같은 문제는 하루에 한 번만 센다.
@@ -46,4 +46,4 @@ push하면 GitHub Actions가 테스트, 타입 검사, 빌드를 자동으로 �
 
 ## 아직 없는 것
 
-FastAPI 서버, PostgreSQL, 로그인, 콘텐츠 적재 작업, Docker, 자동 배포(CD), iOS/Android 앱
+FastAPI 서버, PostgreSQL, 로그인, 콘텐츠 적재 작업, Docker, 서버 배포, iOS/Android 앱

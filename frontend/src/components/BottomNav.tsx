@@ -15,7 +15,7 @@ export function BottomNav() {
   return (
     <nav className="bottom-nav" aria-label="학습 메뉴">
       {TABS.map((t) => (
-        <Link key={t.href} href={t.href} aria-current={path === t.href ? "page" : undefined}>
+        <Link key={t.href} href={t.href} aria-current={(path === "/" ? "/sentences" : path).startsWith(t.href) ? "page" : undefined}>
           <Icon name={t.icon} />
           {t.label}
         </Link>

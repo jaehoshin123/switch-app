@@ -129,7 +129,7 @@ function StudyCard({ card, state, session, patch }: {
     return (
       <div className="image-card">
         <div className="photo">
-          <img src={card.image.src} alt={card.image.alt} />
+          <img src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}${card.image.src}`} alt={card.image.alt} />
           {favorite}
         </div>
         {answers || <p className="image-prompt">{card.prompt}</p>}
