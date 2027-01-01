@@ -1,0 +1,278 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
+
+from app import seed
+from app.db import engine
+from app.models import ContentItem, ContentProgress, SenseProgress, StudyAttempt
+from app.scheduler import schedule
+
+CARDS = json.loads((seed.SEEDS / "cards.json").read_text(encoding="utf-8"))
+SENSES = json.loads((seed.SEEDS / "senses.json").read_text(encoding="utf-8"))
+
+
+def ok(response):
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def read(api, track="sentence"):
+    return ok(api.get(f"/api/study/{track}"))
+
+
+def filters(api, track="sentence", **body):
+    return ok(api.patch(f"/api/study/{track}/filters", json=body))
+
+
+def reveal(api, view, track="sentence", typed=""):
+    body = {"cardId": view["card"]["id"], "typed": typed}
+    return ok(api.post(f"/api/study/{track}/reveal", json=body))
+
+
+def answer(api, view, rating="good", track="sentence", typed="", **extra):
+    reveal(api, view, track, typed)
+    body = {"cardId": view["card"]["id"], "rating": rating, **extra}
+    return ok(api.post(f"/api/study/{track}/rate", json=body))
+
+
+def set_current(track, card_id):
+    with engine.begin() as c:
+        c.execute(
+            text("UPDATE study_states SET current_id = :id WHERE track = :track"),
+            {"id": card_id, "track": track},
+        )
+
+
+def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
+    view, seen = read(api), []
+    while view["card"]:
+        seen.append(view["card"]["id"])
+        view = answer(api, view, "again")
+    assert sorted(seen) == sorted(c["id"] for c in CARDS if c["track"] == "sentence")
+    clock.forward(days=30)
+    view = read(api)
+    assert view["card"] is None
+    assert view["freshCount"] == 0
+    assert view["dueCount"] == len(seen)
+
+
+@pytest.mark.parametrize("track", ["sentence", "exam", "image"])
+def test_answers_are_hidden_until_reveal(api, track):
+    response = api.get(f"/api/study/{track}")
+    view = response.json()
+    card = next(c for c in CARDS if c["id"] == view["card"]["id"])
+    assert view["card"]["answer"] is None
+    assert not any(a in response.text for a in card["answers"])
+    assert card.get("sense", "-none-") not in response.text
+    assert reveal(api, view, track)["card"]["answer"]["answers"] == card["answers"]
+
+
+def test_current_card_and_answer_survive_reload(api):
+    shown = reveal(api, read(api), typed="  I tried. ")
+    again = read(api)
+    assert again["card"] == shown["card"]
+    assert again["card"]["answer"]["typed"] == "I tried."
+
+
+def test_rating_needs_reveal_and_the_current_card(api):
+    view = read(api)
+    body = {"cardId": view["card"]["id"], "rating": "good"}
+    assert api.post("/api/study/sentence/rate", json=body).status_code == 409
+    answer(api, view)
+    assert api.post("/api/study/sentence/rate", json=body).status_code == 409
+
+
+def test_same_card_rated_from_two_windows_is_recorded_once(api):
+    view = read(api)
+    reveal(api, view)
+    body = {"cardId": view["card"]["id"], "rating": "good"}
+    with ThreadPoolExecutor(5) as pool:
+        codes = list(
+            pool.map(
+                lambda _: api.post("/api/study/sentence/rate", json=body).status_code, range(5)
+            )
+        )
+    assert sorted(codes) == [200, 409, 409, 409, 409]
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(StudyAttempt)) == 1
+
+
+def test_first_requests_at_the_same_time(api):
+    with ThreadPoolExecutor(6) as pool:
+        views = list(pool.map(lambda _: read(api), range(6)))
+    assert len({v["card"]["id"] for v in views}) == 1
+
+
+def test_similar_expressions_are_not_consecutive(api):
+    read(api, "exam")
+    for _ in range(15):
+        api.delete("/api/progress")
+        read(api, "exam")
+        set_current("exam", "e02")
+        assert answer(api, read(api, "exam"), track="exam")["card"]["id"] != "e03"
+
+
+def test_review_shows_only_due_cards_weakest_first(api, clock):
+    first = read(api)
+    second = answer(api, first, "good")
+    answer(api, second, "again")
+    assert filters(api, mode="review")["card"] is None
+    clock.forward(minutes=9)
+    assert read(api)["card"] is None
+    clock.forward(minutes=1)
+    assert read(api)["card"]["id"] == second["card"]["id"]
+    clock.forward(days=1)
+    assert read(api)["dueCount"] == 2
+    assert filters(api, mode="review")["card"]["id"] == second["card"]["id"]
+
+
+def test_schedule():
+    now = datetime(2027, 1, 1, tzinfo=UTC)
+    days, mastery = [], 0
+    for _ in range(5):
+        mastery, due = schedule("good", mastery, now)
+        days.append((due - now).days)
+    assert days == [1, 3, 7, 14, 14]
+    assert schedule("again", 5, now) == (0, now + timedelta(minutes=10))
+    assert schedule("hard", 5, now) == (1, now + timedelta(hours=4))
+
+
+def test_mixed_follows_the_ratio(api, clock):
+    first = read(api)
+    answer(api, first, "again")
+    clock.forward(days=1)
+    filters(api, reviewRatio=100)
+    assert filters(api, mode="mixed")["card"]["id"] == first["card"]["id"]
+    filters(api, reviewRatio=0)
+    assert filters(api, mode="mixed")["card"]["id"] != first["card"]["id"]
+
+
+def test_random_does_not_repeat_until_restart(api):
+    view, seen = filters(api, "image", mode="random"), []
+    while view["card"]:
+        seen.append(view["card"]["id"])
+        view = answer(api, view, track="image")
+    assert len(seen) == len(set(seen)) == 4 == view["seenCount"]
+    assert ok(api.post("/api/study/image/restart"))["card"]
+
+
+def test_filters(api):
+    view = filters(api, topic="여행", difficulty=2)
+    assert {"s24", "s26"} >= {view["card"]["id"]}
+    assert view["freshCount"] == 2
+    assert filters(api, topic=None, difficulty=None)["freshCount"] == 30
+    # 목표만 바꾸면 지금 문제는 그대로다.
+    before = read(api)["card"]["id"]
+    changed = filters(api, goal=50)
+    assert (changed["card"]["id"], changed["filters"]["goal"]) == (before, 50)
+    for bad in ({"goal": 0}, {"mode": "x"}, {"difficulty": 9}, {"userId": 2}):
+        assert api.patch("/api/study/sentence/filters", json=bad).status_code == 422
+
+
+def test_favorites_filter(api):
+    assert filters(api, favoritesOnly=True)["card"] is None
+    for _ in range(2):
+        assert api.put("/api/favorites/cards/s05", json={"on": True}).status_code == 204
+    view = read(api)
+    assert (view["card"]["id"], view["card"]["favorite"]) == ("s05", True)
+    api.put("/api/favorites/cards/s05", json={"on": False})
+    assert filters(api, favoritesOnly=True)["card"] is None
+    assert api.put("/api/favorites/cards/none", json={"on": True}).status_code == 404
+
+
+def test_today_counts_a_card_once_and_resets_at_local_midnight(api, clock):
+    view = read(api)
+    card = view["card"]["id"]
+    answer(api, view, "again")
+    set_current("sentence", card)
+    assert answer(api, read(api))["today"] == 1
+    assert read(api, "image")["today"] == 0
+    clock.forward(hours=11, minutes=59)
+    assert read(api)["today"] == 1
+    clock.forward(minutes=1)
+    assert read(api)["today"] == 0
+
+
+def test_typed_answer_is_recorded(api):
+    view = answer(api, read(api), typed="Hello")
+    assert view["lastTyped"] is True
+    assert answer(api, view)["lastTyped"] is False
+    with Session(engine) as db:
+        typed = db.scalars(select(StudyAttempt.typed_answer).order_by(StudyAttempt.id)).all()
+    assert typed == ["Hello", None]
+
+
+def test_senses_are_learned_separately_and_come_first_in_the_exam(api, clock):
+    assert api.put("/api/senses/get-over-1/learned").status_code == 204
+    learned = [x["id"] for x in ok(api.get("/api/senses")) if x["learned"]]
+    assert learned == ["get-over-1"]
+    assert read(api, "exam")["card"]["id"] == "e13"
+    clock.forward(days=1)
+    api.put("/api/senses/get-over-1/learned")
+    with Session(engine) as db:
+        saved = db.scalars(select(SenseProgress)).one()
+        assert saved.learned_at == clock.now - timedelta(days=1)
+
+
+def test_hint_steps_and_sense_mastery(api):
+    def run(hints, used):
+        api.delete("/api/progress")
+        api.put("/api/senses/get-over-1/learned")
+        view = read(api, "exam")
+        shown = []
+        for _ in range(hints):
+            view = ok(api.post("/api/study/exam/hint", json={"cardId": "e13"}))
+            shown.append(view["card"]["hint"])
+        answer(api, view, track="exam", usedTarget=used)
+        with Session(engine) as db:
+            return shown, db.scalars(select(SenseProgress)).one().mastery
+
+    assert run(0, True) == ([], 1)
+    assert run(0, False) == ([], 0)
+    assert run(3, True) == (["g…", "get over", "get over"], 0)
+
+
+def test_reset_clears_everything(api):
+    answer(api, read(api))
+    filters(api, goal=5, reviewRatio=80)
+    api.put("/api/favorites/senses/pick-up-1", json={"on": True})
+    assert api.delete("/api/progress").status_code == 204
+    view = read(api)
+    assert (view["today"], view["freshCount"]) == (0, 30)
+    assert (view["filters"]["goal"], view["filters"]["reviewRatio"]) == (1000, 30)
+    assert not any(x["favorite"] for x in ok(api.get("/api/senses")))
+
+
+def test_seeding_again_adds_nothing_and_keeps_progress(api):
+    answer(api, read(api))
+    with Session(engine) as db, db.begin():
+        db.get_one(ContentItem, "s01").review_status = "approved"
+    with Session(engine) as db, db.begin():
+        seed.load(db, SENSES, CARDS)
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(ContentItem)) == len(CARDS)
+        assert db.scalar(select(func.count()).select_from(ContentProgress)) == 1
+        assert db.get_one(ContentItem, "s01").review_status == "approved"
+
+
+def test_duplicate_sentence_is_rejected():
+    copy = {**CARDS[0], "id": "copy", "prompt": "막상 해보니까, 별거 아니더라"}
+    assert seed.exact_hash("sentence", copy["prompt"]) == seed.exact_hash(
+        "sentence", CARDS[0]["prompt"]
+    )
+    with Session(engine) as db, pytest.raises(Exception, match="exact_hash"):
+        seed.load(db, [], [copy])
+
+
+def test_sample_content_links(api):
+    linked = {c["sense"] for c in CARDS if c["track"] == "exam"}
+    assert linked == {x["id"] for x in SENSES}
+    public = seed.SEEDS.parent.parent / "frontend" / "public"
+    for card in CARDS:
+        assert len(card["answers"]) >= 2
+        if "image" in card:
+            assert (public / card["image"]["src"].lstrip("/")).exists()

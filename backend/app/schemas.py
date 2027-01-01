@@ -1,0 +1,114 @@
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic.alias_generators import to_camel
+
+from app.models import Mode, Rating, Scope
+
+
+class Api(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class ImageOut(Api):
+    src: str
+    alt: str
+
+
+class TargetOut(Api):
+    verb: str
+    meaning: str
+    form: str | None
+
+
+class AnswerOut(Api):
+    """정답을 확인한 뒤에만 내려보낸다."""
+
+    answers: list[str]
+    typed: str | None
+    target: TargetOut | None
+
+
+class CardOut(Api):
+    id: str
+    prompt: str
+    image: ImageOut | None
+    favorite: bool
+    # 활용 시험에서 연 힌트
+    hint: str | None
+    hint_level: int
+    answer: AnswerOut | None
+
+
+class FiltersOut(Api):
+    mode: Mode
+    scope: Scope
+    topic: str | None
+    difficulty: int | None
+    pattern: str | None
+    favorites_only: bool
+    goal: int
+    review_ratio: int
+
+
+class StudyOut(Api):
+    card: CardOut | None
+    filters: FiltersOut
+    today: int
+    fresh_count: int
+    due_count: int
+    total: int
+    seen_count: int
+    topics: list[str]
+    patterns: list[str]
+    # 직전 문제를 입력으로 풀었으면 입력 칸에 바로 커서를 둔다.
+    last_typed: bool
+
+
+class FiltersIn(Api):
+    """보낸 항목만 바꾼다. topic, difficulty, pattern의 null은 전체를 뜻한다."""
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
+    mode: Mode = Mode.new
+    scope: Scope = Scope.learned
+    topic: str | None = None
+    difficulty: Annotated[int, Field(ge=1, le=3)] | None = None
+    pattern: str | None = None
+    favorites_only: bool = False
+    goal: Annotated[int, Field(ge=1, le=1000)] = 1
+    review_ratio: Annotated[int, Field(ge=0, le=100)] = 30
+
+
+class CardIn(Api):
+    """card_id가 서버의 지금 문제와 다르면 409. 두 창에서 같은 문제를 겹쳐 처리하지 않는다."""
+
+    card_id: str
+
+
+class RevealIn(CardIn):
+    typed: Annotated[str, Field(max_length=300)] = ""
+
+
+class RateIn(CardIn):
+    rating: Rating
+    used_target: bool = False
+
+
+class FavoriteIn(Api):
+    on: bool
+
+
+class ExampleOut(Api):
+    en: str
+    ko: str
+
+
+class SenseOut(Api):
+    id: str
+    verb: str
+    meaning: str
+    usage: str
+    separable: bool
+    examples: list[ExampleOut]
+    learned: bool
+    favorite: bool

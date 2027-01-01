@@ -1,14 +1,14 @@
 import type { NextConfig } from "next";
 
+// 브라우저는 같은 주소의 /api로만 요청하고, Next.js가 백엔드로 넘긴다. 빌드할 때 정해진다.
+const BACKEND_URL = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+
 const config: NextConfig = {
-  // 서버 없이 올릴 수 있는 정적 파일(out/)로 빌드한다.
-  output: "export",
-  trailingSlash: true,
-  // GitHub Pages처럼 하위 경로에 올릴 때만 지정한다. 예: /switch-app
-  basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined,
+  output: "standalone",
   reactStrictMode: true,
   devIndicators: false,
   turbopack: { root: __dirname },
+  rewrites: async () => [{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }],
 };
 
 export default config;

@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 interface Props {
   title: string;
   tabs?: ReactNode;
+  /** 없으면 설정 버튼을 감춘다. */
   settings: ReactNode;
   action: ReactNode;
   children: ReactNode;
@@ -18,9 +19,11 @@ export function Screen({ title, tabs, settings, action, children }: Props) {
     <>
       <header className="top">
         <div className="brand">Switch</div>
-        <button className="icon-button settings-button" type="button" aria-label="필터와 설정" onClick={() => dialog.current?.showModal()}>
-          <Icon name="sliders" />
-        </button>
+        {settings && (
+          <button className="icon-button settings-button" type="button" aria-label="필터와 설정" onClick={() => dialog.current?.showModal()}>
+            <Icon name="sliders" />
+          </button>
+        )}
         <h1>{title}</h1>
         {tabs}
       </header>
@@ -48,3 +51,27 @@ export function Favorite({ on, onToggle }: { on: boolean; onToggle: () => void }
     </button>
   );
 }
+
+/** 아직 받은 데이터가 없을 때 */
+export function Waiting({ title, tabs, failed, onRetry }: { title: string; tabs?: ReactNode; failed: boolean; onRetry: () => void }) {
+  return (
+    <Screen title={title} tabs={tabs} settings={null} action={null}>
+      {failed ? (
+        <div className="card empty">
+          <p>서버에 연결하지 못했어요.</p>
+          <button type="button" className="text-button" onClick={onRetry}>다시 시도</button>
+        </div>
+      ) : (
+        <div className="card" aria-busy="true" />
+      )}
+    </Screen>
+  );
+}
+
+/** 화면은 있지만 방금 요청이 실패했을 때 */
+export const Offline = ({ onRetry }: { onRetry: () => void }) => (
+  <p className="offline" role="alert">
+    서버에 연결하지 못했어요. 방금 한 동작이 저장되지 않았을 수 있어요.
+    <button type="button" className="text-button" onClick={onRetry}>다시 연결</button>
+  </p>
+);

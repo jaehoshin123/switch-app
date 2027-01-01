@@ -1,0 +1,234 @@
+"""콘텐츠(모두가 공유)와 사용자별 학습 기록을 나눠 둔다."""
+
+from datetime import datetime
+from enum import StrEnum
+
+from sqlalchemy import ARRAY, CheckConstraint, DateTime, ForeignKey, Index, MetaData, Text, text
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Track(StrEnum):
+    sentence = "sentence"
+    exam = "exam"
+    image = "image"
+
+
+class Mode(StrEnum):
+    new = "new"
+    review = "review"
+    mixed = "mixed"
+    random = "random"
+
+
+class Scope(StrEnum):
+    learned = "learned"
+    all = "all"
+    review = "review"
+    favorite = "favorite"
+
+
+class Rating(StrEnum):
+    again = "again"
+    hard = "hard"
+    good = "good"
+
+
+def one_of(column: str, values: type[StrEnum]) -> CheckConstraint:
+    allowed = ", ".join(f"'{v}'" for v in values)
+    return CheckConstraint(f"{column} IN ({allowed})", name=column)
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {str: Text, datetime: DateTime(timezone=True)}
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(column_0_label)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+# 콘텐츠
+
+
+class Source(Base):
+    __tablename__ = "sources"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    license: Mapped[str]
+    url: Mapped[str | None]
+
+
+class PhrasalVerb(Base):
+    __tablename__ = "phrasal_verbs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lemma: Mapped[str] = mapped_column(unique=True)
+    # 근거를 확인한 빈도만 넣는다. 모르면 비워 둔다.
+    frequency_rank: Mapped[int | None]
+
+
+class Sense(Base):
+    __tablename__ = "phrasal_verb_senses"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    phrasal_verb_id: Mapped[int] = mapped_column(ForeignKey("phrasal_verbs.id"), index=True)
+    position: Mapped[int]
+    meaning: Mapped[str]
+    usage_note: Mapped[str]
+    separable: Mapped[bool]
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"))
+    verb: Mapped[PhrasalVerb] = relationship()
+    examples: Mapped[list["SenseExample"]] = relationship(
+        order_by="SenseExample.position", cascade="all, delete-orphan"
+    )
+
+
+class SenseExample(Base):
+    __tablename__ = "sense_examples"
+    sense_id: Mapped[str] = mapped_column(
+        ForeignKey("phrasal_verb_senses.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    english: Mapped[str]
+    korean: Mapped[str]
+
+
+class ImageAsset(Base):
+    __tablename__ = "image_assets"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    storage_key: Mapped[str] = mapped_column(unique=True)
+    alt_text: Mapped[str]
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"))
+
+
+class ContentItem(Base):
+    __tablename__ = "content_items"
+    __table_args__ = (
+        one_of("track", Track),
+        CheckConstraint("difficulty BETWEEN 1 AND 3", name="difficulty"),
+        CheckConstraint("review_status IN ('sample', 'approved', 'rejected')", name="status"),
+        Index("ix_content_items_pick", "track", "review_status", "topic"),
+    )
+    id: Mapped[str] = mapped_column(primary_key=True)
+    track: Mapped[str]
+    prompt: Mapped[str]
+    answer: Mapped[str]
+    topic: Mapped[str]
+    difficulty: Mapped[int]
+    pattern: Mapped[str]
+    # 비슷한 표현끼리 묶어 연달아 나오지 않게 한다.
+    expression_group: Mapped[str] = mapped_column(index=True)
+    sense_id: Mapped[str | None] = mapped_column(ForeignKey("phrasal_verb_senses.id"), index=True)
+    usage_form: Mapped[str | None]
+    image_id: Mapped[int | None] = mapped_column(ForeignKey("image_assets.id"))
+    exact_hash: Mapped[str] = mapped_column(unique=True)
+    # sample: 사람 검수 전 예시, approved: 검수 완료, rejected: 출제하지 않음
+    review_status: Mapped[str]
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"))
+    sense: Mapped[Sense | None] = relationship()
+    image: Mapped[ImageAsset | None] = relationship()
+    alternatives: Mapped[list["AlternativeAnswer"]] = relationship(
+        order_by="AlternativeAnswer.position", cascade="all, delete-orphan"
+    )
+
+
+class AlternativeAnswer(Base):
+    __tablename__ = "alternative_answers"
+    content_id: Mapped[str] = mapped_column(
+        ForeignKey("content_items.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(primary_key=True)
+    answer: Mapped[str]
+
+
+# 사용자별 기록
+
+
+def user_key() -> Mapped[int]:
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    timezone: Mapped[str]
+    # 혼합 모드에서 복습이 나오는 비율(%)
+    review_ratio: Mapped[int] = mapped_column(
+        CheckConstraint("review_ratio BETWEEN 0 AND 100", name="review_ratio"),
+        server_default=text("30"),
+    )
+
+
+class ContentProgress(Base):
+    __tablename__ = "user_content_progress"
+    __table_args__ = (Index("ix_user_content_progress_due", "user_id", "next_review_at"),)
+    user_id: Mapped[int] = user_key()
+    content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"), primary_key=True)
+    first_seen_at: Mapped[datetime]
+    last_seen_at: Mapped[datetime]
+    attempt_count: Mapped[int]
+    success_count: Mapped[int]
+    mastery: Mapped[int]
+    next_review_at: Mapped[datetime]
+
+
+class SenseProgress(Base):
+    __tablename__ = "user_sense_progress"
+    user_id: Mapped[int] = user_key()
+    sense_id: Mapped[str] = mapped_column(ForeignKey("phrasal_verb_senses.id"), primary_key=True)
+    learned_at: Mapped[datetime | None]
+    mastery: Mapped[int] = mapped_column(server_default=text("0"))
+
+
+class Favorite(Base):
+    __tablename__ = "favorites"
+    user_id: Mapped[int] = user_key()
+    content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"), primary_key=True)
+
+
+class SenseFavorite(Base):
+    __tablename__ = "sense_favorites"
+    user_id: Mapped[int] = user_key()
+    sense_id: Mapped[str] = mapped_column(ForeignKey("phrasal_verb_senses.id"), primary_key=True)
+
+
+class StudyAttempt(Base):
+    __tablename__ = "study_attempts"
+    __table_args__ = (
+        one_of("rating", Rating),
+        Index("ix_study_attempts_recent", "user_id", "track", "answered_at"),
+    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"))
+    track: Mapped[str]
+    answered_at: Mapped[datetime]
+    rating: Mapped[str]
+    hint_used: Mapped[bool]
+    used_target: Mapped[bool | None]
+    typed_answer: Mapped[str | None]
+
+
+class StudyState(Base):
+    """탭마다 하나. 지금 문제와 필터를 저장해 다시 열었을 때 이어서 푼다."""
+
+    __tablename__ = "study_states"
+    __table_args__ = (one_of("track", Track), one_of("mode", Mode), one_of("scope", Scope))
+    user_id: Mapped[int] = user_key()
+    track: Mapped[str] = mapped_column(primary_key=True)
+    goal: Mapped[int]
+    mode: Mapped[str] = mapped_column(server_default="new")
+    scope: Mapped[str] = mapped_column(server_default="learned")
+    topic: Mapped[str | None]
+    difficulty: Mapped[int | None]
+    pattern: Mapped[str | None]
+    favorites_only: Mapped[bool] = mapped_column(server_default=text("false"))
+    current_id: Mapped[str | None] = mapped_column(ForeignKey("content_items.id"))
+    revealed: Mapped[bool] = mapped_column(server_default=text("false"))
+    # 0 없음, 1 첫 글자, 2 구동사 전체
+    hint: Mapped[int] = mapped_column(server_default=text("0"))
+    typed_answer: Mapped[str | None]
+    # 전체 랜덤·즐겨찾기에서 같은 세션 안의 재출제를 막는다.
+    seen_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
