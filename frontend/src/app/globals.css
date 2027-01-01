@@ -117,12 +117,14 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* 하단 탭 */
 .bottom-nav { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.bottom-nav a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0 12px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 0 12px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
 .bottom-nav a:focus-visible { outline-offset: -3px; }
 .nav-icon { display: grid; place-items: center; width: 32px; height: 32px; }
 .bottom-nav .icon { width: 28px; height: 28px; stroke-width: 1.6; }
-.nav-icon.ring { border: 1.8px solid currentColor; border-radius: 50%; }
-.bottom-nav .ring .icon { width: 22px; height: 22px; stroke-width: 1.9; }
+.bottom-nav .ring { position: relative; min-height: 82px; padding: 0; gap: 1px; font-size: 12px; }
+.ring::before { content: ""; position: absolute; top: 50%; left: 50%; width: 74px; height: 74px; transform: translate(-50%, -50%); border: 1.8px solid currentColor; border-radius: 50%; }
+.ring .nav-icon { width: 24px; height: 24px; }
+.bottom-nav .ring .icon { width: 24px; height: 24px; stroke-width: 1.7; }
 .bottom-nav [aria-current] { color: var(--accent); }
 
 /* 설정 창 */
@@ -168,7 +170,9 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
   .segmented button { min-height: 32px; }
   .prompt { font-size: 24px; }
   .primary, .ratings button { min-height: 46px; }
-  .bottom-nav a { flex-direction: row; justify-content: center; padding: 6px 0; }
+  .bottom-nav a { flex-direction: row; padding: 6px 0; }
+  .bottom-nav .ring { min-height: 0; gap: 4px; }
+  .ring::before { width: 110px; height: 36px; border-radius: 18px; }
   .photo img { max-height: 45dvh; object-fit: contain; }
 }
 
