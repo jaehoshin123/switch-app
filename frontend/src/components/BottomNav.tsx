@@ -12,11 +12,12 @@ const TABS = [
 ] as const;
 
 export function BottomNav() {
-  const path = usePathname();
+  const now = usePathname();
+  const path = now === "/" ? "/sentences" : now === "/login" || now === "/signup" ? "/me" : now;
   return (
     <nav className="bottom-nav" aria-label="학습 메뉴">
       {TABS.map((t) => (
-        <Link key={t.href} href={t.href} className={t.icon === "user" ? "ring" : undefined} aria-current={(path === "/" ? "/sentences" : path).startsWith(t.href) ? "page" : undefined}>
+        <Link key={t.href} href={t.href} className={t.icon === "user" ? "ring" : undefined} aria-current={path.startsWith(t.href) ? "page" : undefined}>
           <span className="nav-icon"><Icon name={t.icon} /></span>
           {t.label}
         </Link>

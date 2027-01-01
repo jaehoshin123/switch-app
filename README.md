@@ -29,6 +29,7 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 | `backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
 | `backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 평가, 필터 |
 | `backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
+| `frontend/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`) 화면 |
 | `backend/app/account.py` | 가입, 로그인, 사용자 식별 |
 | `backend/app/models.py`, `backend/migrations` | DB 구조 |
 | `backend/seeds` | 예시 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |

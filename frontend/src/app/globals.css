@@ -117,14 +117,14 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 
 /* 하단 탭 */
 .bottom-nav { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 0 12px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+.bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px 0 12px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
 .bottom-nav a:focus-visible { outline-offset: -3px; }
 .nav-icon { display: grid; place-items: center; width: 32px; height: 32px; }
 .bottom-nav .icon { width: 28px; height: 28px; stroke-width: 1.6; }
-.bottom-nav .ring { position: relative; min-height: 82px; padding: 0; gap: 1px; font-size: 12px; }
-.ring::before { content: ""; position: absolute; top: 50%; left: 50%; width: 74px; height: 74px; transform: translate(-50%, -50%); border: 1.8px solid currentColor; border-radius: 50%; }
-.ring .nav-icon { width: 24px; height: 24px; }
-.bottom-nav .ring .icon { width: 24px; height: 24px; stroke-width: 1.7; }
+.bottom-nav .ring { position: relative; isolation: isolate; min-height: 76px; padding: 0; gap: 1px; font-size: 11.5px; line-height: 14px; letter-spacing: -.02em; }
+.ring::before { content: ""; position: absolute; top: 50%; left: 50%; z-index: -1; width: 68px; height: 68px; transform: translate(-50%, -50%); border: 1.5px solid #c3ccdb; border-radius: 50%; background: #f3f6fb; }
+.ring[aria-current]::before { border-color: var(--accent); background: var(--accent-soft); }
+.ring .nav-icon { width: 28px; height: 28px; }
 .bottom-nav [aria-current] { color: var(--accent); }
 
 /* 설정 창 */
@@ -197,8 +197,23 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .details div { display: flex; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 17px; }
 .details dt { flex: none; color: var(--muted); }
 .details dd { overflow-wrap: anywhere; text-align: right; }
-.account form { display: grid; gap: 16px; }
-.input span { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 600; }
+
+/* 로그인, 회원가입 */
+.auth { padding-bottom: 28px; }
+.auth form { display: grid; gap: 18px; }
+.auth form .primary { margin-top: 6px; }
+.login::before, .login::after { content: ""; flex: 1; }
+.login::after { flex: 1.6; }
+.auth-logo { margin: 16px 0 36px; text-align: center; font-size: 40px; line-height: 1.2; font-weight: 700; color: var(--brand); letter-spacing: -.02em; }
+.auth-top h1 { font-size: 20px; line-height: 28px; }
+.auth-top .icon-button { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); color: var(--ink); }
+.auth-switch { margin-top: 20px; text-align: center; font-size: 16px; color: var(--muted); }
+.auth-switch a { display: inline-block; padding: 10px 4px; color: var(--accent); font-weight: 600; }
+.auth .note { margin-top: 14px; text-align: center; }
+.password { position: relative; }
+.password input { padding-right: 52px; }
+.password .icon-button { position: absolute; top: 27px; right: 4px; }
+.input span { display: block; margin-bottom: 6px; font-size: 15px; line-height: 18px; font-weight: 600; }
 .input input { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid #8490a6; border-radius: 10px; background: #fff; font-size: 17px; }
 .input small { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
 .form-error { color: var(--danger); font-size: 16px; line-height: 1.5; }
