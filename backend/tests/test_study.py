@@ -102,6 +102,7 @@ def test_same_card_rated_from_two_windows_is_recorded_once(api):
 
 
 def test_first_requests_at_the_same_time(api):
+    read(api, "image")
     with ThreadPoolExecutor(6) as pool:
         views = list(pool.map(lambda _: read(api), range(6)))
     assert len({v["card"]["id"] for v in views}) == 1
@@ -276,3 +277,19 @@ def test_sample_content_links(api):
         assert len(card["answers"]) >= 2
         if "image" in card:
             assert (public / card["image"]["src"].lstrip("/")).exists()
+
+
+def test_learned_verbs_are_given_as_a_hint(api):
+    read(api, "exam")
+    set_current("exam", "e13")
+    assert read(api, "exam")["card"]["learnedVerbs"] == []
+    for sense in ("pick-up-1", "pick-up-2", "put-off-1", "come-up-1", "run-into-1"):
+        api.put(f"/api/senses/{sense}/learned")
+    # 목표 구동사를 학습하지 않았으면 헷갈리는 목록을 주지 않는다.
+    assert read(api, "exam")["card"]["learnedVerbs"] == []
+    api.put("/api/senses/get-over-1/learned")
+    verbs = read(api, "exam")["card"]["learnedVerbs"]
+    assert len(verbs) == len(set(verbs)) == 4
+    assert "get over" in verbs
+    assert read(api, "exam")["card"]["learnedVerbs"] == verbs
+    assert read(api, "sentence")["card"]["learnedVerbs"] == []

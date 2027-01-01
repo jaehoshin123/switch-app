@@ -64,9 +64,9 @@ def clock():
 def api(clock):
     from fastapi.testclient import TestClient
 
+    from app.account import get_now
     from app.db import engine
     from app.main import app
-    from app.study import get_now
 
     with engine.begin() as c:
         c.execute(text("DELETE FROM users"))

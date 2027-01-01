@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
 from app.models import Mode, Rating, Scope
@@ -36,6 +37,8 @@ class CardOut(Api):
     favorite: bool
     # 활용 시험에서 연 힌트
     hint: str | None
+    # 활용 시험: 학습한 구동사 중에서 고르는 힌트. 목표 구동사를 아직 학습하지 않았으면 비어 있다.
+    learned_verbs: list[str]
     hint_level: int
     answer: AnswerOut | None
 
@@ -112,3 +115,42 @@ class SenseOut(Api):
     examples: list[ExampleOut]
     learned: bool
     favorite: bool
+
+
+Username = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_]{4,20}$"),
+]
+
+
+class LoginIn(Api):
+    username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True)]
+    password: Annotated[str, Field(max_length=128)]
+
+
+class SignupIn(Api):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+    email: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$"
+        ),
+        AfterValidator(str.lower),
+    ]
+    username: Username
+    password: Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class ProfileOut(Api):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
+    name: str
+    email: str
+    username: str
+    created_at: datetime
+
+
+class AccountOut(Api):
+    # 로그인하지 않았으면 null
+    profile: ProfileOut | None
+    answered: int
+    learned: int

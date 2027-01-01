@@ -8,6 +8,7 @@ const TABS = [
   { href: "/sentences", label: "한영 전환", icon: "swap" },
   { href: "/phrasal-verbs", label: "구동사", icon: "book" },
   { href: "/images", label: "이미지 전환", icon: "image" },
+  { href: "/me", label: "마이페이지", icon: "user" },
 ] as const;
 
 export function BottomNav() {
@@ -16,7 +17,7 @@ export function BottomNav() {
     <nav className="bottom-nav" aria-label="학습 메뉴">
       {TABS.map((t) => (
         <Link key={t.href} href={t.href} aria-current={(path === "/" ? "/sentences" : path).startsWith(t.href) ? "page" : undefined}>
-          <Icon name={t.icon} />
+          <span className={t.icon === "user" ? "nav-icon ring" : "nav-icon"}><Icon name={t.icon} /></span>
           {t.label}
         </Link>
       ))}

@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml)
 
-아는 영어를 바로 말로 꺼내는 연습 앱. 한영 전환, 구동사, 이미지 전환 세 탭으로 되어 있다.
+아는 영어를 바로 말로 꺼내는 연습 앱. 한영 전환, 구동사, 이미지 전환, 마이페이지 네 탭으로 되어 있다.
 
-![한영 전환에서 내 답과 정답을 비교하는 화면](docs/typing-compare.jpg)
+![한영 전환, 구동사 학습, 활용 시험, 마이페이지 화면](docs/screens.png)
 
 ## 실행
 
@@ -29,7 +29,7 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 | `backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
 | `backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 평가, 필터 |
 | `backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
-| `backend/app/account.py` | 사용자 식별. 로그인을 붙일 자리 |
+| `backend/app/account.py` | 가입, 로그인, 사용자 식별 |
 | `backend/app/models.py`, `backend/migrations` | DB 구조 |
 | `backend/seeds` | 예시 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |
 | `frontend/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
@@ -60,7 +60,9 @@ npm run dev
 
 ## 임시로 정한 것
 
-- 로그인 없음. 모든 요청을 사용자 한 명으로 본다. 로그인을 붙이기 전에는 인터넷에 공개하지 않는다.
+- 로그인하지 않아도 학습할 수 있다. 기록은 브라우저별로 저장되고, 가입하면 그 기록이 계정에 이어진다. 기존 계정으로 로그인하면 계정의 기록으로 바뀐다.
+- 비밀번호는 argon2id 해시로 저장한다. 비밀번호 찾기, 이메일 확인, 로그인 시도 횟수 제한은 없다. 인터넷에 공개하려면 먼저 이것들을 넣고 `COOKIE_SECURE=true`와 https를 쓴다.
+- 활용 시험은 목표 구동사를 학습했을 때만, 학습한 구동사를 정답과 섞어 4개까지 힌트로 보여 준다. 이 목록은 힌트 사용으로 세지 않는다.
 - 신규 문제: 자가 평가를 한 번도 하지 않은 문제. 문제를 보기만 한 것은 신규로 남는다.
 - 복습 간격: 못함 10분, 애매함 4시간, 잘함 1일 → 3일 → 7일 → 14일
 - 하루 목표 기본값: 한영 1,000 / 활용 시험 200 / 이미지 100. 같은 문제는 하루에 한 번만 센다. 하루는 한국 시간 기준이다.
@@ -69,4 +71,4 @@ npm run dev
 
 ## 아직 없는 것
 
-로그인, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS/Android 앱
+비밀번호 찾기와 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS/Android 앱

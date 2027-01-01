@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import joinedload, selectinload
 
 from app import schemas as s
-from app.account import CurrentUser, Db
+from app.account import CurrentUser, Db, Now
 from app.models import (
     ContentItem,
     ContentProgress,
@@ -18,7 +18,6 @@ from app.models import (
     StudyAttempt,
     StudyState,
 )
-from app.study import Now
 
 router = APIRouter(prefix="/api", tags=["library"])
 

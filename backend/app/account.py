@@ -1,31 +1,169 @@
-"""사용자 식별. 로그인 방식이 정해지면 current_user만 바꾸면 된다."""
+"""가입, 로그인, 사용자 식별
 
+로그인하지 않아도 쓸 수 있다. 처음 학습할 때 이름 없는 사용자를 만들고, 가입하면 그 사용자에
+계정 정보를 채워 기록이 그대로 이어진다.
+"""
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import Depends
-from sqlalchemy.dialects.postgresql import insert
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import schemas as s
 from app.config import settings
 from app.db import get_db
-from app.models import User
+from app.models import LoginSession, SenseProgress, StudyAttempt, User
 
-LOCAL_USER_ID = 1
+COOKIE = "switch_session"
+SESSION_DAYS = 90
+hasher = PasswordHasher()
+# 없는 아이디도 똑같이 검사해서, 걸린 시간으로 아이디가 있는지 알 수 없게 한다.
+DUMMY_HASH = hasher.hash(secrets.token_hex())
 
-Db = Annotated[Session, Depends(get_db)]
+router = APIRouter(prefix="/api/account", tags=["account"])
 
 
-def current_user(db: Db) -> User:
-    """아직 로그인이 없어 모든 요청을 이 PC의 사용자 한 명으로 본다."""
-    user = db.get(User, LOCAL_USER_ID)
+def get_now() -> datetime:
+    return datetime.now(UTC)
+
+
+# scope="function": 응답을 보내기 전에 저장을 끝낸다. 바로 이어진 요청이 옛 값을 읽지 않는다.
+Db = Annotated[Session, Depends(get_db, scope="function")]
+Now = Annotated[datetime, Depends(get_now)]
+Token = Annotated[str | None, Cookie(alias=COOKIE)]
+
+
+def token_hash(token: str) -> str:
+    """DB가 새어 나가도 로그인에 쓸 수 없도록 쿠키 값은 해시로만 저장한다."""
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def session_user(db: Db, now: Now, token: Token = None) -> User | None:
+    if token is None:
+        return None
+    return db.scalar(
+        select(User)
+        .join(LoginSession)
+        .where(LoginSession.token_hash == token_hash(token), LoginSession.expires_at > now)
+    )
+
+
+SessionUser = Annotated[User | None, Depends(session_user)]
+
+
+def start_session(db: Session, response: Response, user: User, now: datetime) -> None:
+    token = secrets.token_urlsafe(32)
+    lifetime = timedelta(days=SESSION_DAYS)
+    db.execute(delete(LoginSession).where(LoginSession.expires_at <= now))
+    db.add(LoginSession(token_hash=token_hash(token), user_id=user.id, expires_at=now + lifetime))
+    response.set_cookie(
+        COOKIE,
+        token,
+        max_age=int(lifetime.total_seconds()),
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+    )
+
+
+def end_session(db: Session, token: str | None) -> None:
+    if token:
+        db.execute(delete(LoginSession).where(LoginSession.token_hash == token_hash(token)))
+
+
+def new_user(db: Session) -> User:
+    user = User(timezone=settings.default_timezone)
+    db.add(user)
+    db.flush()
+    return user
+
+
+def current_user(db: Db, response: Response, user: SessionUser, now: Now) -> User:
+    """학습 기록의 주인. 로그인하지 않았으면 이 브라우저용 사용자를 만든다."""
     if user is None:
-        db.execute(
-            insert(User)
-            .values(id=LOCAL_USER_ID, timezone=settings.default_timezone)
-            .on_conflict_do_nothing()
-        )
-        user = db.get_one(User, LOCAL_USER_ID)
+        user = new_user(db)
+        start_session(db, response, user, now)
     return user
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def account_out(db: Session, user: User | None) -> s.AccountOut:
+    def count(column, *conditions) -> int:
+        return user and db.scalar(
+            select(func.count(column.distinct())).where(
+                column.class_.user_id == user.id, *conditions
+            )
+        )
+
+    return s.AccountOut(
+        profile=s.ProfileOut.model_validate(user) if user and user.username else None,
+        answered=count(StudyAttempt.content_id) or 0,
+        learned=count(SenseProgress.sense_id, SenseProgress.learned_at.is_not(None)) or 0,
+    )
+
+
+@router.get("")
+def read(db: Db, user: SessionUser) -> s.AccountOut:
+    return account_out(db, user)
+
+
+@router.post("/signup", status_code=201)
+def signup(
+    body: s.SignupIn, response: Response, db: Db, user: SessionUser, now: Now, token: Token = None
+) -> s.AccountOut:
+    if user and user.username:
+        raise HTTPException(409, "이미 로그인되어 있어요.")
+    taken = db.scalars(
+        select(User).where((User.username == body.username) | (User.email == body.email))
+    ).first()
+    if taken:
+        field = "아이디" if taken.username == body.username else "이메일"
+        raise HTTPException(409, f"이미 쓰고 있는 {field}예요.")
+    user = user or new_user(db)
+    user.name = body.name
+    user.email = body.email
+    user.username = body.username
+    user.password_hash = hasher.hash(body.password)
+    try:
+        db.flush()
+    except IntegrityError:
+        # 같은 아이디로 동시에 가입한 경우
+        raise HTTPException(409, "이미 쓰고 있는 아이디나 이메일이에요.") from None
+    end_session(db, token)
+    start_session(db, response, user, now)
+    db.flush()
+    return account_out(db, user)
+
+
+@router.post("/login")
+def login(
+    body: s.LoginIn, response: Response, db: Db, now: Now, token: Token = None
+) -> s.AccountOut:
+    user = db.scalar(select(User).where(User.username == body.username))
+    try:
+        hasher.verify(user.password_hash if user else DUMMY_HASH, body.password)
+    except VerifyMismatchError:
+        user = None
+    if user is None:
+        raise HTTPException(401, "아이디나 비밀번호가 맞지 않아요.")
+    if hasher.check_needs_rehash(user.password_hash):
+        user.password_hash = hasher.hash(body.password)
+    end_session(db, token)
+    start_session(db, response, user, now)
+    db.flush()
+    return account_out(db, user)
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response, db: Db, token: Token = None) -> None:
+    end_session(db, token)
+    response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=settings.cookie_secure)

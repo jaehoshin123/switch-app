@@ -2,11 +2,11 @@
 
 // 서버 데이터. 탭을 오가도 바로 보이도록 마지막 응답을 들고 있다가 새 응답으로 바꾼다.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { Filters, Rating, Sense, Study, Track } from "@/domain/types";
+import type { Account, Filters, Rating, Sense, Study, Track } from "@/domain/types";
 
 class ApiError extends Error {
-  constructor(readonly status: number) {
-    super(`API ${status}`);
+  constructor(readonly status: number, detail?: unknown) {
+    super(typeof detail === "string" ? detail : `API ${status}`);
   }
 }
 
@@ -18,7 +18,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) throw new ApiError(response.status, (await response.json().catch(() => null))?.detail);
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
@@ -133,3 +133,34 @@ export const resetProgress = () =>
       return false;
     }
   });
+
+export function useAccount() {
+  const path = "/account";
+  const { data, failed, reload } = useResource<Account>(path);
+
+  /** 성공하면 null, 실패하면 보여 줄 문장 */
+  const send = (action: string, body?: unknown) =>
+    enqueue(async () => {
+      try {
+        await request("POST", `${path}/${action}`, body);
+        const account = await request<Account>("GET", path);
+        // 사용자가 바뀌었으니 전 사용자의 화면 데이터를 버린다.
+        cache.clear();
+        store(path, account);
+        return null;
+      } catch (error) {
+        if (error instanceof ApiError && (error.status === 401 || error.status === 409)) return error.message;
+        if (error instanceof ApiError && error.status === 422) return "입력한 내용을 다시 확인해 주세요.";
+        return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+      }
+    });
+
+  return {
+    account: data,
+    failed,
+    reload,
+    login: (body: Record<string, string>) => send("login", body),
+    signup: (body: Record<string, string>) => send("signup", body),
+    logout: () => send("logout"),
+  };
+}

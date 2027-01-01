@@ -106,7 +106,7 @@ function StudyCard({ card, favorite, input, usedTarget, onUsedTarget, onHint }: 
       {answer.target && (
         <>
           <div className="target">
-            <b>{answer.target.verb}</b> {answer.target.meaning}
+            <b lang="en">{answer.target.verb}</b> {answer.target.meaning}
             <small>{answer.target.form}</small>
           </div>
           <label className="check">
@@ -153,10 +153,16 @@ function StudyCard({ card, favorite, input, usedTarget, onUsedTarget, onHint }: 
       <p className="prompt">{card.prompt}</p>
       {answers || input || (
         <div className="hint" aria-live="polite">
+          {card.learnedVerbs.length > 0 && (
+            <div className="word-bank">
+              <span>학습한 구동사</span>
+              <ul>{card.learnedVerbs.map((v) => <li key={v} lang="en">{v}</li>)}</ul>
+            </div>
+          )}
           {card.hint && <b lang="en">{card.hint}</b>}
           {card.hintLevel < 2 && (
             <button type="button" className="text-button" onClick={onHint}>
-              {card.hintLevel === 0 ? "첫 글자 힌트" : "구동사 보기"}
+              {card.hintLevel === 0 ? "첫 글자 보기" : "구동사 보기"}
             </button>
           )}
         </div>

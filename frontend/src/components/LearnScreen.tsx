@@ -44,29 +44,38 @@ export function LearnScreen({ tabs }: { tabs: ReactNode }) {
     );
 
   const next = neighbor(list, sense.id, 1).id;
+  const learned = senses.filter((x) => x.learned).length;
   return (
     <Screen title="구동사" tabs={tabs} settings={settings}
       action={
-        <button type="button" className="primary" onClick={() => { if (!sense.learned) void complete(sense.id); show(next); }}>
-          {sense.learned ? "다음 구동사" : "학습 완료"}
-        </button>
+        <div className="learn-actions">
+          <button type="button" className="step" aria-label="이전 구동사" onClick={() => show(neighbor(list, sense.id, -1).id)}><Icon name="prev" /></button>
+          <button type="button" className="primary" onClick={() => { if (!sense.learned) void complete(sense.id); show(next); }}>
+            {sense.learned ? "다음 구동사" : "학습 완료"}
+          </button>
+          <button type="button" className="step" aria-label="다음 구동사" onClick={() => show(next)}><Icon name="next" /></button>
+        </div>
       }>
       {failed && <Offline onRetry={reload} />}
+      <div className="progress-row">
+        <span>학습 완료</span>
+        <span aria-label={`${senses.length}개 중 ${learned}개 학습 완료`}><b>{learned}</b> / {senses.length}</span>
+      </div>
+      <progress value={learned} max={senses.length} aria-label="구동사 학습 진행도" />
       <article className="card learn-card">
-        <span className="position">{list.indexOf(sense) + 1} / {list.length}{sense.learned && " · 완료"}</span>
+        <span className="position">{list.indexOf(sense) + 1}번째{sense.learned && " · 학습함"}</span>
         <Favorite on={sense.favorite} onToggle={() => setFavorite(sense.id, !sense.favorite)} />
-        <div className="verb-row">
-          <button type="button" className="icon-button" aria-label="이전 구동사" onClick={() => show(neighbor(list, sense.id, -1).id)}><Icon name="prev" /></button>
-          <h2 lang="en" className={sense.verb.length > 9 ? "long" : undefined}>{sense.verb}</h2>
-          <button type="button" className="icon-button" aria-label="다음 구동사" onClick={() => show(next)}><Icon name="next" /></button>
+        <div className="verb">
+          <h2 lang="en">{sense.verb}</h2>
+          <p className="meaning">{sense.meaning}</p>
+          <p className="note">{sense.usage}</p>
         </div>
-        <p className="meaning">{sense.meaning}</p>
         <ul className="examples">
           {sense.examples.map((x) => (
             <li key={x.en}><b lang="en">{x.en}</b><span>{x.ko}</span></li>
           ))}
         </ul>
-        <p className="note">{sense.usage}. {sense.separable ? "목적어를 가운데 넣을 수 있어요." : "붙여서 써요."}</p>
+        <p className="note">{sense.separable ? "목적어를 가운데 넣을 수 있어요." : "떼지 않고 붙여서 써요."}</p>
       </article>
     </Screen>
   );

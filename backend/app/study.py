@@ -1,6 +1,6 @@
 """세 가지 연습(문장, 활용 시험, 이미지)의 학습 흐름"""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated
 from zoneinfo import ZoneInfo
 
@@ -10,12 +10,14 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import schemas as s
-from app.account import CurrentUser, Db
+from app.account import CurrentUser, Db, Now
 from app.models import (
     ContentItem,
     ContentProgress,
     Favorite,
+    PhrasalVerb,
     Rating,
+    Sense,
     SenseProgress,
     StudyAttempt,
     StudyState,
@@ -26,14 +28,8 @@ from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, schedule
 
 router = APIRouter(prefix="/api/study", tags=["study"])
 
+HINT_VERBS = 4
 DEFAULT_GOALS = {Track.sentence: 1000, Track.exam: 200, Track.image: 100}
-
-
-def get_now() -> datetime:
-    return datetime.now(UTC)
-
-
-Now = Annotated[datetime, Depends(get_now)]
 
 
 def locked_state(track: Track, db: Db, user: CurrentUser) -> StudyState:
@@ -73,6 +69,23 @@ def today_count(db: Session, user: User, track: str, now: datetime) -> int:
     )
 
 
+def learned_verbs(db: Session, user: User, card: ContentItem) -> list[str]:
+    """학습한 구동사 몇 개. 정답이 섞여 있고, 같은 문제에서는 늘 같은 목록이다."""
+    target = card.sense.verb.lemma
+    learned = db.scalars(
+        select(PhrasalVerb.lemma)
+        .join(Sense)
+        .join(SenseProgress)
+        .where(SenseProgress.user_id == user.id, SenseProgress.learned_at.is_not(None))
+        .group_by(PhrasalVerb.lemma)
+        .order_by(func.md5(PhrasalVerb.lemma + card.id))
+    ).all()
+    if target not in learned:
+        return []
+    others = [verb for verb in learned if verb != target]
+    return sorted([target, *others[: HINT_VERBS - 1]])
+
+
 def card_out(db: Session, user: User, state: StudyState, card: ContentItem) -> s.CardOut:
     verb = card.sense.verb.lemma if card.sense else None
     answer = None
@@ -92,6 +105,7 @@ def card_out(db: Session, user: User, state: StudyState, card: ContentItem) -> s
         favorite=db.get(Favorite, (user.id, card.id)) is not None,
         hint=verb and {0: None, 1: f"{verb[0]}…"}.get(state.hint, verb),
         hint_level=state.hint,
+        learned_verbs=learned_verbs(db, user, card) if card.sense else [],
         answer=answer,
     )
 

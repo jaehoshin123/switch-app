@@ -12,7 +12,7 @@ interface Props {
   children: ReactNode;
 }
 
-/** 모든 탭이 함께 쓰는 틀: 제목, 스크롤되는 본문, 고정된 버튼 영역, 설정 창 */
+/** 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창 */
 export function Screen({ title, tabs, settings, action, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
@@ -24,7 +24,8 @@ export function Screen({ title, tabs, settings, action, children }: Props) {
             <Icon name="sliders" />
           </button>
         )}
-        <h1>{title}</h1>
+        {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
+        <h1 className="sr-only">{title}</h1>
         {tabs}
       </header>
       <main>{children}</main>

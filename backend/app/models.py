@@ -3,7 +3,17 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import ARRAY, CheckConstraint, DateTime, ForeignKey, Index, MetaData, Text, text
+from sqlalchemy import (
+    ARRAY,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -152,13 +162,31 @@ def user_key() -> Mapped[int]:
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "num_nulls(name, email, username, password_hash) IN (0, 4)", name="account"
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
     timezone: Mapped[str]
+    # 가입하기 전에는 비어 있다. 아이디와 이메일은 소문자로 저장한다.
+    name: Mapped[str | None]
+    email: Mapped[str | None] = mapped_column(unique=True)
+    username: Mapped[str | None] = mapped_column(unique=True)
+    password_hash: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # 혼합 모드에서 복습이 나오는 비율(%)
     review_ratio: Mapped[int] = mapped_column(
         CheckConstraint("review_ratio BETWEEN 0 AND 100", name="review_ratio"),
         server_default=text("30"),
     )
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+    token_hash: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime]
 
 
 class ContentProgress(Base):

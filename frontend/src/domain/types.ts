@@ -12,6 +12,8 @@ export interface Card {
   favorite: boolean;
   hint: string | null;
   hintLevel: number;
+  /** 활용 시험: 학습한 구동사 중에서 고르는 힌트 */
+  learnedVerbs: string[];
   /** 정답을 확인하기 전에는 서버가 보내지 않는다. */
   answer: {
     answers: string[];
@@ -53,4 +55,11 @@ export interface Sense {
   examples: { en: string; ko: string }[];
   learned: boolean;
   favorite: boolean;
+}
+
+export interface Account {
+  /** 로그인하지 않았으면 null */
+  profile: { name: string; email: string; username: string; createdAt: string } | null;
+  answered: number;
+  learned: number;
 }
