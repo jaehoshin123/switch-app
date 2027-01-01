@@ -37,6 +37,7 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 | `services/backend/app/account.py` | 가입, 로그인, 사용자 식별 |
 | `services/backend/app/models.py`, `services/backend/migrations` | DB 구조 |
 | `services/backend/seeds` | 예시 단어 40, 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |
+| `services/backend/media` | 이미지 문제의 그림. `/api/media`로 내보낸다 |
 | `apps/web/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
 | `apps/web/src/components` | 화면 |
 

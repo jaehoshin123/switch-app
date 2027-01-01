@@ -109,6 +109,7 @@ class SenseExample(Base):
 class ImageAsset(Base):
     __tablename__ = "image_assets"
     id: Mapped[int] = mapped_column(primary_key=True)
+    # media/ 안의 파일 이름
     storage_key: Mapped[str] = mapped_column(unique=True)
     alt_text: Mapped[str]
     source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"))

@@ -8,6 +8,7 @@ RUN uv sync --locked --no-dev
 COPY alembic.ini ./
 COPY migrations ./migrations
 COPY seeds ./seeds
+COPY media ./media
 COPY app ./app
 RUN useradd --system switch
 USER switch

@@ -274,11 +274,11 @@ def test_duplicate_sentence_is_rejected():
 def test_sample_content_links(api):
     linked = {c["sense"] for c in CARDS if c["track"] == "exam"}
     assert linked == {x["id"] for x in SENSES}
-    public = seed.SEEDS.parents[2] / "apps" / "web" / "public"
     for card in CARDS:
         assert len(card["answers"]) >= (1 if card["track"] == "word" else 2)
         if "image" in card:
-            assert (public / card["image"]["src"].lstrip("/")).exists()
+            file = api.get(f"/api/media/{card['image']['src']}")
+            assert file.headers["content-type"].startswith("image/svg+xml")
 
 
 def test_learned_verbs_are_given_as_a_hint(api):

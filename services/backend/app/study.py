@@ -29,6 +29,7 @@ from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, schedule
 router = APIRouter(prefix="/api/study", tags=["study"])
 
 HINT_VERBS = 4
+MEDIA_URL = "/api/media"
 DEFAULT_GOALS = {Track.word: 100, Track.sentence: 1000, Track.exam: 200, Track.image: 100}
 
 
@@ -101,7 +102,8 @@ def card_out(db: Session, user: User, state: StudyState, card: ContentItem) -> s
     return s.CardOut(
         id=card.id,
         prompt=card.prompt,
-        image=card.image and s.ImageOut(src=card.image.storage_key, alt=card.image.alt_text),
+        image=card.image
+        and s.ImageOut(src=f"{MEDIA_URL}/{card.image.storage_key}", alt=card.image.alt_text),
         favorite=db.get(Favorite, (user.id, card.id)) is not None,
         hint=verb and {0: None, 1: f"{verb[0]}…"}.get(state.hint, verb),
         hint_level=state.hint,
