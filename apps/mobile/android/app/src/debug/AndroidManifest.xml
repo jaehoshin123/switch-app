@@ -1,4 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 개발할 때만 PC의 서버에 http로 접속한다. 배포용 빌드는 https만 쓴다. -->
-    <application android:usesCleartextTraffic="true" />
+    <!-- flutter run이 앱과 통신할 때 쓴다. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
 </manifest>

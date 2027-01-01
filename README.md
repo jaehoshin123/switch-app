@@ -68,7 +68,7 @@ cd apps/mobile
 flutter run
 ```
 
-서버를 외부에 열지 않아도 된다. 다른 서버를 쓰려면 `--dart-define=API_URL=https://주소`를 붙인다. http 접속은 개발용 빌드에서만 된다.
+서버를 외부에 열지 않아도 된다. 다른 서버를 쓰려면 `--dart-define=API_URL=https://주소`를 붙인다. 공개 서버는 반드시 https로 연다.
 
 | 검사 | 명령 |
 |---|---|
