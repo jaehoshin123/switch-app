@@ -1,5 +1,7 @@
 # Switch
 
+[![CI](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/ci.yml)
+
 아는 영어를 바로 말로 꺼내는 연습 앱. 지금은 첫 단계로, 예시 데이터로 동작하는 웹 화면만 있다.
 
 ![한영 전환에서 내 답과 정답을 비교하는 화면](docs/typing-compare.jpg)
@@ -16,7 +18,9 @@ npm run dev
 
 브라우저에서 http://localhost:3000 을 연다.
 
-검사: `npm test`(출제·복습 규칙), `npm run typecheck`, `npm run build`
+push하면 GitHub Actions가 테스트, 타입 검사, 빌드를 자동으로 돌린다(`.github/workflows/ci.yml`).
+
+직접 검사: `npm test`(출제·복습 규칙), `npm run typecheck`, `npm run build`
 
 한영 전환에서는 영어를 직접 입력할 수 있고(선택), 정답 화면에서 내 답과 비교된다. 입력한 답은 학습 기록에 함께 저장된다. 겹치는 단어 표시는 채점이 아니다.
 
@@ -42,4 +46,4 @@ npm run dev
 
 ## 아직 없는 것
 
-FastAPI 서버, PostgreSQL, 로그인, 콘텐츠 적재 작업, Docker, CI/CD, 배포, iOS/Android 앱
+FastAPI 서버, PostgreSQL, 로그인, 콘텐츠 적재 작업, Docker, 자동 배포(CD), iOS/Android 앱
