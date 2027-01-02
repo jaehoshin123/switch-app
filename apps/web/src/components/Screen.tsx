@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { Icon } from "./icons";
 
@@ -17,7 +18,7 @@ export function Screen({ title, settings, action, children }: Props) {
   return (
     <>
       <header className="top">
-        <div className="brand">Switch</div>
+        <Link href="/" className="brand" aria-label="Switch 홈으로">Switch</Link>
         {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
         <h1 className="sr-only">{title}</h1>
         {settings && (

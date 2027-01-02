@@ -24,7 +24,14 @@ class KoText extends StatelessWidget {
 
 /// 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창
 class AppFrame extends StatelessWidget {
-  const AppFrame({super.key, required this.title, required this.child, this.action, this.settings});
+  const AppFrame({
+    super.key,
+    required this.title,
+    required this.child,
+    this.action,
+    this.settings,
+    this.onHome,
+  });
 
   final String title;
   final Widget child;
@@ -32,6 +39,9 @@ class AppFrame extends StatelessWidget {
 
   /// 없으면 설정 버튼을 감춘다.
   final WidgetBuilder? settings;
+
+  /// 로고를 누르면 홈으로 간다. 이미 홈이면 비워 둔다.
+  final VoidCallback? onHome;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -43,13 +53,26 @@ class AppFrame extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             // 탭 이름은 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다.
+            Semantics(header: true, label: title, child: const SizedBox.shrink()),
             Semantics(
-              header: true,
-              label: title,
+              button: onHome != null,
+              label: onHome != null ? 'Switch 홈으로' : 'Switch',
               excludeSemantics: true,
-              child: const Text(
-                'Switch',
-                style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: AppColors.brand),
+              onTap: onHome,
+              child: InkWell(
+                onTap: onHome,
+                borderRadius: BorderRadius.circular(12),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Text(
+                    'Switch',
+                    style: TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.brand,
+                    ),
+                  ),
+                ),
               ),
             ),
             if (settings != null)

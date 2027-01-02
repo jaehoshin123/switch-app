@@ -9,11 +9,18 @@ import 'study_settings.dart';
 
 /// 영단어, 문장, 이미지, 구동사가 함께 쓰는 문제 풀이 화면
 class StudyScreen extends StatefulWidget {
-  const StudyScreen({super.key, required this.stores, required this.track, required this.title});
+  const StudyScreen({
+    super.key,
+    required this.stores,
+    required this.track,
+    required this.title,
+    required this.onHome,
+  });
 
   final Stores stores;
   final Track track;
   final String title;
+  final VoidCallback onHome;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -40,6 +47,7 @@ class _StudyScreenState extends State<StudyScreen> {
       final study = _store.data;
       if (study == null) {
         return AppFrame(
+          onHome: widget.onHome,
           title: widget.title,
           child: Waiting(failed: _store.failed, onRetry: _store.reload),
         );
@@ -52,6 +60,7 @@ class _StudyScreenState extends State<StudyScreen> {
           : kinds[card?.kind] ?? (exam ? scopes[filters.scope]! : modes[filters.mode]!);
       final answered = card?.answer != null;
       return AppFrame(
+        onHome: widget.onHome,
         title: widget.title,
         settings: (_) => StudySettings(stores: widget.stores, store: _store),
         action: card == null && sense == null && !study.hasPrevious

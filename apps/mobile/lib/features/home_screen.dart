@@ -37,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
     stores: widget.stores,
     track: track,
     title: _tabs[_index].label,
+    onHome: () => _select(2),
   );
 
   @override

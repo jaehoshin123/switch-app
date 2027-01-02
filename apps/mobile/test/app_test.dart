@@ -314,6 +314,15 @@ void main() {
     expect(backend.calls, contains('GET /api/study/word'));
   });
 
+  testWidgets('상단 Switch를 누르면 홈으로 간다', (tester) async {
+    await open(tester);
+    await openTab(tester, '영단어');
+    expect(find.text('오늘 학습'), findsNothing);
+    await tester.tap(find.text('Switch'));
+    await tester.pumpAndSettle();
+    expect(find.text('오늘 학습'), findsOneWidget);
+  });
+
   testWidgets('로그인 전에는 로그인 화면만 보이고, 로그인하면 홈이 열린다', (tester) async {
     await open(tester, loggedIn: false);
     expect(find.text('회원가입'), findsOneWidget);
