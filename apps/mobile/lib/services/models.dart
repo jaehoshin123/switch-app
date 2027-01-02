@@ -3,10 +3,21 @@ library;
 
 typedef Json = Map<String, dynamic>;
 
-enum Track { word, sentence, exam, image }
+enum Track {
+  word('영단어', '새로운 단어'),
+  sentence('문장 한영 전환', '새로운 문장'),
+  exam('구동사', '새로운 구동사'),
+  image('이미지 전환', '새로운 이미지');
+
+  const Track(this.label, this.newLabel);
+
+  final String label;
+
+  /// 처음 보는 문제 위에 쓰는 말
+  final String newLabel;
+}
 
 const modes = {'auto': '이어서 학습', 'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
-const kinds = {'new': '새 문제', 'review': '복습', 'early': '미리 복습'};
 const scopes = {'learned': '이어서 학습', 'all': '전체 구동사', 'review': '복습 필요', 'favorite': '즐겨찾기'};
 
 List<String> _strings(Object? value) => (value as List).cast<String>();
@@ -42,7 +53,7 @@ class StudyCard {
       learnedVerbs = _strings(json['learnedVerbs']),
       answer = json['answer'] == null ? null : Answer(json['answer'] as Json),
       past = json['past'] as bool,
-      kind = json['kind'] as String?;
+      seen = json['seen'] as bool;
 
   final String id;
   final String prompt;
@@ -59,8 +70,8 @@ class StudyCard {
   /// 이전 버튼으로 다시 보는 지난 문제
   final bool past;
 
-  /// 기본 모드에서 이 문제가 나온 까닭
-  final String? kind;
+  /// 전에 푼 적이 있는 문제
+  final bool seen;
 }
 
 class Filters {
@@ -180,6 +191,39 @@ class TodayTrack {
   /// target 가운데 복습할 것과 전날에서 넘어온 새 문제
   final int reviews;
   final int carried;
+}
+
+class Mistake {
+  Mistake(Json json)
+    : prompt = json['prompt'] as String,
+      imageSrc = (json['image'] as Json?)?['src'] as String?,
+      imageAlt = (json['image'] as Json?)?['alt'] as String?,
+      answers = _strings(json['answers']),
+      typed = json['typed'] as String?,
+      reason = json['reason'] as String;
+
+  final String prompt;
+  final String? imageSrc;
+  final String? imageAlt;
+  final List<String> answers;
+  final String? typed;
+
+  /// again, hint, typed
+  final String reason;
+}
+
+/// 한 탭의 오늘 결과
+class Result {
+  Result(Json json)
+    : done = json['done'] as int,
+      target = json['target'] as int,
+      correct = json['correct'] as int,
+      mistakes = [for (final x in json['mistakes'] as List) Mistake(x as Json)];
+
+  final int done;
+  final int target;
+  final int correct;
+  final List<Mistake> mistakes;
 }
 
 enum DayLevel { none, some, full }

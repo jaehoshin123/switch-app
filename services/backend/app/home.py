@@ -9,9 +9,11 @@ from sqlalchemy import select
 
 from app import schemas as s
 from app.account import CurrentUser, Db, Now
-from app.models import DailyPlan, Track
+from app.models import ContentItem, DailyPlan, Track
 from app.plans import done_by_day, today_plans
+from app.results import first_attempts, mistake
 from app.scheduler import local_day
+from app.study import image_out
 
 router = APIRouter(prefix="/api/home", tags=["home"])
 
@@ -61,4 +63,30 @@ def read(
             for track in Track
         ],
         days=[days[day] for day in sorted(days)],
+    )
+
+
+@router.get("/{track}")
+def read_result(track: Track, db: Db, user: CurrentUser, now: Now) -> s.ResultOut:
+    """오늘 이 탭에서 맞고 틀린 문제"""
+    attempts = first_attempts(db, user, track, local_day(user, now))
+    mistakes = []
+    for attempt in attempts:
+        card = db.get_one(ContentItem, attempt.content_id)
+        if reason := mistake(attempt, card.answers):
+            mistakes.append(
+                s.MistakeOut(
+                    id=card.id,
+                    prompt=card.prompt,
+                    image=image_out(card),
+                    answers=card.answers,
+                    typed=attempt.typed_answer,
+                    reason=reason,
+                )
+            )
+    return s.ResultOut(
+        done=len(attempts),
+        target=today_plans(db, user, now)[track].target,
+        correct=len(attempts) - len(mistakes),
+        mistakes=mistakes,
     )

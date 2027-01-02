@@ -2,7 +2,7 @@
 
 // 서버 데이터. 탭을 오가도 바로 보이도록 마지막 응답을 들고 있다가 새 응답으로 바꾼다.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { Account, Filters, Home, Sense, Study, Track } from "@/domain/types";
+import type { Account, Filters, Home, Result, Sense, Study, Track } from "@/domain/types";
 
 class ApiError extends Error {
   constructor(readonly status: number, detail?: unknown) {
@@ -130,6 +130,12 @@ export function useSenses() {
 export function useHome(month: string | null) {
   const { data, failed, reload } = useResource<Home>(month ? `/home?month=${month}` : "/home");
   return { home: data, failed, reload };
+}
+
+/** 한 탭에서 오늘 맞고 틀린 문제 */
+export function useResult(track: Track) {
+  const { data, failed, reload } = useResource<Result>(`/home/${track}`);
+  return { result: data, failed, reload };
 }
 
 /** 실패했을 때 보여 줄 문장 */

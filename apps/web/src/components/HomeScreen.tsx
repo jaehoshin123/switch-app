@@ -4,17 +4,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useAccount, useHome } from "@/data/api";
 import { levelOf, monthCells, shiftMonth } from "@/domain/calendar";
-import type { Account, Home, Today, Track } from "@/domain/types";
+import type { Account, Home, Today } from "@/domain/types";
 import { Icon } from "./icons";
 import { Offline, Screen, Waiting } from "./Screen";
+import { TRACKS } from "./tracks";
 
 const TITLE = "홈";
-const TRACKS: Record<Track, { label: string; href: string }> = {
-  word: { label: "영단어", href: "/words" },
-  sentence: { label: "문장 한영 전환", href: "/sentences" },
-  exam: { label: "구동사", href: "/phrasal-verbs" },
-  image: { label: "이미지 전환", href: "/images" },
-};
 const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
 
 export function HomeScreen() {
@@ -57,7 +52,7 @@ function TodayCard({ today }: { today: Today[] }) {
       <ul className="today-list">
         {today.map((t) => (
           <li key={t.track}>
-            <Link href={TRACKS[t.track].href}>
+            <Link href={`/today/${t.track}`}>
               <span>{TRACKS[t.track].label}</span>
               {t.done >= t.target ? <em>완료</em> : <span className="amount"><b>{t.done}</b> / {t.target}</span>}
               <Icon name="next" />

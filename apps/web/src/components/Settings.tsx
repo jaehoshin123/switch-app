@@ -7,8 +7,8 @@ import { filterSenses } from "@/domain/senses";
 import type { Filters, LearnFilter, Mode, Scope, Study, Track } from "@/domain/types";
 import { Offline } from "./Screen";
 
-export const MODES: Record<Mode, string> = { auto: "이어서 학습", new: "신규", review: "복습", mixed: "혼합", random: "전체 랜덤" };
-export const SCOPES: Record<Scope, string> = {
+const MODES: Record<Mode, string> = { auto: "이어서 학습", new: "신규", review: "복습", mixed: "혼합", random: "전체 랜덤" };
+const SCOPES: Record<Scope, string> = {
   learned: "이어서 학습",
   all: "전체 구동사",
   review: "복습 필요",

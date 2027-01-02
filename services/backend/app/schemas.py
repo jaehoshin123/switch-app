@@ -45,8 +45,8 @@ class CardOut(Api):
     answer: AnswerOut | None
     # 이전 버튼으로 다시 보는 지난 문제
     past: bool
-    # 기본 모드에서 이 문제가 나온 까닭. early는 때가 되기 전에 미리 하는 복습이다.
-    kind: Literal["new", "review", "early"] | None
+    # 전에 푼 적이 있는 문제
+    seen: bool
 
 
 class FiltersOut(Api):
@@ -135,6 +135,25 @@ class TodayOut(Api):
     target: int
     reviews: int
     carried: int
+
+
+class MistakeOut(Api):
+    id: str
+    prompt: str
+    image: ImageOut | None
+    answers: list[str]
+    typed: str | None
+    # 다시를 누름, 힌트를 봄, 영단어 철자가 다름
+    reason: Literal["again", "hint", "typed"]
+
+
+class ResultOut(Api):
+    """한 탭의 오늘 결과"""
+
+    done: int
+    target: int
+    correct: int
+    mistakes: list[MistakeOut]
 
 
 class DayOut(Api):

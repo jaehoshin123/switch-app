@@ -379,13 +379,13 @@ def expression(group):
 
 
 def test_auto_never_ends_and_starts_with_what_is_due(api, clock):
-    view, kinds = read(api, "image"), []
+    view, seen = read(api, "image"), []
     for _ in range(4):
-        kinds.append(view["card"]["kind"])
+        seen.append(view["card"]["seen"])
         view = answer(api, view, track="image")
-    assert kinds == ["new"] * 4
+    assert seen == [False] * 4
     for _ in range(10):
-        assert view["card"]["kind"] == "early"
+        assert view["card"]["seen"]
         before, view = view, answer(api, view, track="image")
         assert view["card"]["id"] != before["card"]["id"]
     # 미리 푼 것으로는 간격이 늘지 않는다.
@@ -397,7 +397,7 @@ def test_auto_never_ends_and_starts_with_what_is_due(api, clock):
     clock.forward(days=1)
     set_current("sentence", None)
     view = read(api)
-    assert (group_of(view), view["card"]["kind"]) == (group_of(first), "review")
+    assert group_of(view) == group_of(first)
 
 
 def test_retry_goes_back_to_the_same_card(api, clock):
@@ -468,7 +468,7 @@ def test_phrasal_verbs_are_asked_a_few_cards_after_they_are_shown(api, clock):
     ]
     for _ in range(40):
         view = learn(api, view) if view["sense"] else answer(api, view, track="exam")
-    assert view["card"]["kind"] == "early"
+    assert view["card"]["seen"]
 
 
 def test_showing_a_chosen_phrasal_verb_keeps_the_question(api):
@@ -526,3 +526,44 @@ def test_home_calendar(api, clock):
     assert (home["days"][1]["solved"], home["days"][1]["done"]) == (1, 1)
     assert ok(api.get("/api/home?month=2026-12"))["days"] == []
     assert api.get("/api/home?month=2027-13").status_code == 422
+
+
+def test_today_result_lists_mistakes(api, clock):
+    def solve(card_id, typed="", again=False, hint=False, track="word"):
+        set_current(track, card_id)
+        view = read(api, track)
+        body = {"cardId": card_id}
+        if hint:
+            ok(api.post(f"/api/study/{track}/hint", json=body))
+        if again:
+            reveal(api, view, track)
+            ok(api.post(f"/api/study/{track}/retry", json=body))
+        answer(api, view, track, typed)
+
+    def result(track="word"):
+        return ok(api.get(f"/api/home/{track}"))
+
+    filters(api, "word", mode="random")
+    assert result() == {"done": 0, "target": 40, "correct": 0, "mistakes": []}
+    solve("w01", typed="Put  off")
+    solve("w02")
+    solve("w03", typed="wrong")
+    solve("w04", again=True)
+    # 나중에 맞혀도 그날 처음 푼 결과를 쓴다.
+    solve("w03", typed=next(c["answers"][0] for c in CARDS if c["id"] == "w03"))
+    now = result()
+    assert (now["done"], now["correct"]) == (4, 2)
+    assert [(x["id"], x["typed"], x["reason"]) for x in now["mistakes"]] == [
+        ("w03", "wrong", "typed"),
+        ("w04", None, "again"),
+    ]
+
+    # 문장은 정답과 달라도 틀렸다고 하지 않는다.
+    solve("s01", typed="Something else.", track="sentence")
+    assert result("sentence")["correct"] == 1
+    api.put("/api/senses/get-over-1/learned")
+    filters(api, "exam", scope="all")
+    solve("e13", hint=True, track="exam")
+    assert [x["reason"] for x in result("exam")["mistakes"]] == ["hint"]
+    clock.forward(days=1)
+    assert result()["done"] == 0

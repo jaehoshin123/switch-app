@@ -122,6 +122,14 @@ class HomeStore extends Resource<Home> {
   Home parse(dynamic json) => Home(json as Json);
 }
 
+/// 한 탭에서 오늘 맞고 틀린 문제
+class ResultStore extends Resource<Result> {
+  ResultStore(Api api, Track track) : super(api, '/home/${track.name}');
+
+  @override
+  Result parse(dynamic json) => Result(json as Json);
+}
+
 class AccountStore extends Resource<Account> {
   AccountStore(Api api, this._onUserChanged) : super(api, '/account');
 

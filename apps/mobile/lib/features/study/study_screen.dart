@@ -52,12 +52,8 @@ class _StudyScreenState extends State<StudyScreen> {
           child: Waiting(failed: _store.failed, onRetry: _store.reload),
         );
       }
-      final exam = widget.track == Track.exam;
-      final filters = study.filters;
       final Study(:card, :sense, :today, :target) = study;
-      final kind = sense != null
-          ? '새 구동사'
-          : kinds[card?.kind] ?? (exam ? scopes[filters.scope]! : modes[filters.mode]!);
+      final seen = sense?.learned ?? card?.seen;
       final answered = card?.answer != null;
       return AppFrame(
         onHome: widget.onHome,
@@ -83,7 +79,11 @@ class _StudyScreenState extends State<StudyScreen> {
           children: [
             if (_store.failed) OfflineNote(onRetry: _store.reload),
             ProgressHeader(
-              label: today >= target ? '오늘 목표 완료 · $kind' : kind,
+              label: switch (seen) {
+                null => '',
+                true => '복습',
+                false => widget.track.newLabel,
+              },
               value: today,
               max: target,
               semantics: '오늘 $today문제, 목표 $target문제',

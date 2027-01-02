@@ -6,13 +6,7 @@ import '../../services/models.dart';
 import '../../services/stores.dart';
 import '../account/login_view.dart';
 import 'month_calendar.dart';
-
-const _labels = {
-  Track.word: '영단어',
-  Track.sentence: '문장 한영 전환',
-  Track.exam: '구동사',
-  Track.image: '이미지 전환',
-};
+import 'result_screen.dart';
 
 /// 인사말, 오늘 할 양, 달력, 계정
 class HomeTab extends StatefulWidget {
@@ -40,6 +34,16 @@ class _HomeTabState extends State<HomeTab> {
     _account.reload();
   }
 
+  Future<void> _openResult(Track track) async {
+    final study = await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => ResultScreen(api: widget.stores.api, track: track),
+      ),
+    );
+    if (study ?? false) widget.onOpen(track);
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_home, _account]),
@@ -65,7 +69,7 @@ class _HomeTabState extends State<HomeTab> {
               style: const TextStyle(fontSize: 25, height: 1.35, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
-            _TodayCard(today: home.today, onOpen: widget.onOpen),
+            _TodayCard(today: home.today, onOpen: _openResult),
             const SizedBox(height: 16),
             MonthCalendar(
               key: ValueKey(home.day.substring(0, 7)),
@@ -127,7 +131,7 @@ class _TodayCard extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: Text(_labels[t.track]!, style: const TextStyle(fontSize: 17))),
+                    Expanded(child: Text(t.track.label, style: const TextStyle(fontSize: 17))),
                     if (t.done >= t.target)
                       const Text(
                         '완료',

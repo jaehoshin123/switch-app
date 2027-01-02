@@ -41,7 +41,7 @@ class FakeBackend {
         : {
             'id': past ? '$track-old' : '$track-$solved',
             'past': past,
-            'kind': past ? null : 'new',
+            'seen': past,
             'prompt': past ? '지난 문제' : '문제 $solved',
             'image': null,
             'favorite': false,
@@ -157,6 +157,22 @@ class FakeBackend {
       case ['study', final track, 'learned']:
         learned.add(body!['senseId'] as String);
         reply = study(track);
+      case ['home', _]:
+        reply = {
+          'done': 4,
+          'target': 50,
+          'correct': 3,
+          'mistakes': [
+            {
+              'id': 'w1',
+              'prompt': '미루다',
+              'image': null,
+              'answers': ['postpone'],
+              'typed': 'postpon',
+              'reason': 'typed',
+            },
+          ],
+        };
       case ['home']:
         reply = home(request.url.queryParameters['month']);
       case ['account', 'login']:
@@ -283,7 +299,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(backend.learned, {'s1', 's2', 's3'});
-    expect(find.text('새 문제'), findsOneWidget);
+    expect(find.text('새로운 구동사'), findsOneWidget);
     expect(find.text('다시'), findsNothing);
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
@@ -305,7 +321,7 @@ void main() {
     expect(find.text('정답 확인'), findsOneWidget);
   });
 
-  testWidgets('홈에서 오늘 할 양과 달력을 보고 바로 학습으로 간다', (tester) async {
+  testWidgets('홈에서 오늘 할 양과 달력, 오늘 정답률과 오답을 보고 학습으로 간다', (tester) async {
     await open(tester);
     expect(find.bySemanticsLabel('안녕하세요, 재호님'), findsOneWidget);
     expect(find.bySemanticsLabel('새 문제 8개, 복습 4개예요. 전에 못 한 1개가 넘어왔어요.'), findsOneWidget);
@@ -325,7 +341,17 @@ void main() {
     await tester.ensureVisible(find.text('영단어').first);
     await tester.tap(find.text('영단어').first);
     await tester.pumpAndSettle();
+    expect(find.text('75%'), findsOneWidget);
+    await tester.tap(find.text('오답 1개 보기'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('미루다'), findsOneWidget);
+    expect(find.text('postpon'), findsOneWidget);
+    await tester.tap(find.byTooltip('뒤로'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('이어서 학습하기'));
+    await tester.pumpAndSettle();
     expect(backend.calls, contains('GET /api/study/word'));
+    expect(find.text('새로운 단어'), findsOneWidget);
   });
 
   testWidgets('상단 Switch를 누르면 홈으로 간다', (tester) async {

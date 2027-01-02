@@ -15,7 +15,6 @@ from app.library import mark_learned, sense_out
 from app.models import (
     ContentItem,
     ContentProgress,
-    ExpressionProgress,
     Favorite,
     PhrasalVerb,
     Rating,
@@ -28,7 +27,7 @@ from app.models import (
     User,
 )
 from app.plans import DEFAULT_GOALS, change_goal, done_by_day, today_plans
-from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, is_guided, local_day, record
+from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, local_day, record
 
 router = APIRouter(prefix="/api/study", tags=["study"])
 
@@ -96,11 +95,10 @@ def learned_verbs(db: Session, user: User, card: ContentItem) -> list[str]:
     return sorted([target, *others[: HINT_VERBS - 1]])
 
 
-def kind_of(db: Session, user: User, card: ContentItem, now: datetime) -> str:
-    progress = db.get(ExpressionProgress, (user.id, card.track, card.expression_group))
-    if progress is None:
-        return "new"
-    return "early" if progress.stage and progress.next_review_at > now else "review"
+def image_out(card: ContentItem) -> s.ImageOut | None:
+    if card.image is None:
+        return None
+    return s.ImageOut(src=f"{MEDIA_URL}/{card.image.storage_key}", alt=card.image.alt_text)
 
 
 def card_out(
@@ -109,12 +107,11 @@ def card_out(
     state: StudyState,
     card: ContentItem,
     past: StudyAttempt | None,
-    now: datetime,
 ) -> s.CardOut:
     verb = card.sense.verb.lemma if card.sense else None
     answer = None
     if past or state.revealed:
-        answers = [card.answer, *(a.answer for a in card.alternatives)]
+        answers = card.answers
         target = card.sense and s.TargetOut(
             verb=verb,
             meaning=card.sense.meaning,
@@ -129,15 +126,14 @@ def card_out(
     return s.CardOut(
         id=card.id,
         prompt=card.prompt,
-        image=card.image
-        and s.ImageOut(src=f"{MEDIA_URL}/{card.image.storage_key}", alt=card.image.alt_text),
+        image=image_out(card),
         favorite=db.get(Favorite, (user.id, card.id)) is not None,
         hint=None if past else verb and {0: None, 1: f"{verb[0]}…"}.get(state.hint, verb),
         hint_level=0 if past else state.hint,
         learned_verbs=learned_verbs(db, user, card) if card.sense else [],
         answer=answer,
         past=past is not None,
-        kind=kind_of(db, user, card, now) if is_guided(state) and not past else None,
+        seen=past is not None or db.get(ContentProgress, (user.id, card.id)) is not None,
     )
 
 
@@ -175,7 +171,7 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
     plan = today_plans(db, user, now)[state.track]
     today = local_day(user, now)
     return s.StudyOut(
-        card=card and card_out(db, user, state, card, past, now),
+        card=card and card_out(db, user, state, card, past),
         sense=sense,
         has_previous=previous_attempt(db, user, state) is not None,
         filters=s.FiltersOut(

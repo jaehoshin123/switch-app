@@ -31,6 +31,7 @@ class AppFrame extends StatelessWidget {
     this.action,
     this.settings,
     this.onHome,
+    this.onBack,
   });
 
   final String title;
@@ -42,6 +43,9 @@ class AppFrame extends StatelessWidget {
 
   /// 로고를 누르면 홈으로 간다. 이미 홈이면 비워 둔다.
   final VoidCallback? onHome;
+
+  /// 없으면 뒤로 버튼을 감춘다.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -75,6 +79,15 @@ class AppFrame extends StatelessWidget {
                 ),
               ),
             ),
+            if (onBack != null)
+              Positioned(
+                left: 6,
+                child: IconButton(
+                  tooltip: '뒤로',
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back, color: AppColors.ink),
+                ),
+              ),
             if (settings != null)
               Positioned(
                 right: 6,

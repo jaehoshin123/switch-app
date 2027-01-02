@@ -21,8 +21,8 @@ export interface Card {
   } | null;
   /** 이전 버튼으로 다시 보는 지난 문제 */
   past: boolean;
-  /** 기본 모드에서 이 문제가 나온 까닭 */
-  kind: "new" | "review" | "early" | null;
+  /** 전에 푼 적이 있는 문제 */
+  seen: boolean;
 }
 
 export interface Filters {
@@ -80,6 +80,21 @@ export interface Today {
   target: number;
   reviews: number;
   carried: number;
+}
+
+/** 한 탭의 오늘 결과 */
+export interface Result {
+  done: number;
+  target: number;
+  correct: number;
+  mistakes: {
+    id: string;
+    prompt: string;
+    image: Card["image"];
+    answers: string[];
+    typed: string | null;
+    reason: "again" | "hint" | "typed";
+  }[];
 }
 
 export interface Day {

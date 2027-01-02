@@ -147,6 +147,10 @@ class ContentItem(Base):
         order_by="AlternativeAnswer.position", cascade="all, delete-orphan"
     )
 
+    @property
+    def answers(self) -> list[str]:
+        return [self.answer, *(a.answer for a in self.alternatives)]
+
 
 class AlternativeAnswer(Base):
     __tablename__ = "alternative_answers"

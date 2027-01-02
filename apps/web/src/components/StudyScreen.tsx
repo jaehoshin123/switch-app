@@ -7,9 +7,9 @@ import { matchWords, sameAsAny } from "@/domain/compare";
 import type { Card, Filters, Study, Track } from "@/domain/types";
 import { Favorite, Offline, Screen, Waiting } from "./Screen";
 import { SenseCard } from "./SenseCard";
-import { MODES, SCOPES, StudySettings } from "./Settings";
+import { StudySettings } from "./Settings";
 
-const KINDS = { new: "새 문제", review: "복습", early: "미리 복습" };
+const NEW: Record<Track, string> = { word: "새로운 단어", sentence: "새로운 문장", exam: "새로운 구동사", image: "새로운 이미지" };
 
 export function StudyScreen({ track, title }: { track: Track; title: string }) {
   const ui = useUi();
@@ -48,8 +48,8 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
 
   if (!study || !ui) return <Waiting title={title} failed={failed} onRetry={reload} />;
 
-  const { filters, today, target } = study;
-  const kind = sense ? "새 구동사" : card?.kind ? KINDS[card.kind] : track === "exam" ? SCOPES[filters.scope] : MODES[filters.mode];
+  const { today, target } = study;
+  const seen = sense ? sense.learned : card?.seen;
   const canRetry = card?.answer && !card.past;
   const action = (card || sense || study.hasPrevious) && (
     <div className={`step-actions${canRetry ? " with-again" : ""}`}>
@@ -67,7 +67,7 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
       settings={<StudySettings study={study} track={track} onChange={api.setFilters} onShowSense={api.showSense} onReset={reload} />}>
       {failed && <Offline onRetry={reload} />}
       <div className="progress-row">
-        <span>{today >= target && "오늘 목표 완료 · "}{kind}</span>
+        <span>{(sense || card) && (seen ? "복습" : NEW[track])}</span>
         <span aria-label={`오늘 ${today}문제, 목표 ${target}문제`}><b>{today}</b> / {target.toLocaleString("ko-KR")}</span>
       </div>
       <progress value={target ? Math.min(today, target) : 1} max={target || 1} aria-label="오늘 진행도" />
