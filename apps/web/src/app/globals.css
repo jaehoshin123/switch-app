@@ -253,8 +253,10 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .mistakes { display: grid; gap: 12px; }
 .mistakes h3 { margin: 0 0 10px; font-size: 20px; line-height: 1.4; }
 .mistakes img { display: block; width: 100%; margin: 0 0 12px; border-radius: 10px; }
-.mistakes p { display: flex; gap: 12px; padding: 5px 0; font-size: 18px; line-height: 1.4; font-weight: 600; word-break: normal; overflow-wrap: anywhere; }
-.mistakes p span { flex: none; width: 36px; color: var(--muted); font-size: 15px; line-height: 25px; font-weight: 400; }
+.mistakes p, .mistakes .right { display: flex; gap: 12px; padding: 5px 0; font-size: 18px; line-height: 1.4; font-weight: 600; word-break: normal; overflow-wrap: anywhere; }
+.mistakes p span, .mistakes .right span { flex: none; width: 36px; color: var(--muted); font-size: 15px; line-height: 25px; font-weight: 400; }
+.mistakes .right ul { min-width: 0; padding-left: 20px; list-style: disc; }
+.mistakes .right li + li { margin-top: 6px; }
 .mistakes .wrong { color: var(--muted); }
 .mistakes .note { display: block; margin-top: 4px; font-size: 16px; font-weight: 400; word-break: keep-all; }
 

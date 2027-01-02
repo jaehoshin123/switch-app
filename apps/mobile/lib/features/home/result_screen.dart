@@ -232,18 +232,26 @@ class _MistakeCard extends StatelessWidget {
         const SizedBox(height: 8),
         if (mistake.typed case final typed?) _line('내 답', typed, AppColors.muted),
         if (mistake.corrected case final corrected?) _line('고침', corrected, AppColors.ink),
-        for (final answer in mistake.answers) _line('정답', answer, AppColors.ink),
+        for (final (i, answer) in mistake.answers.indexed)
+          _line(i == 0 ? '정답' : '', answer, AppColors.ink, bullet: mistake.answers.length > 1),
         if (mistake.note case final note?) KoText(note, style: noteStyle),
       ],
     ),
   );
 
-  Widget _line(String label, String text, Color color) => Padding(
+  Widget _line(String label, String text, Color color, {bool bullet = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(width: 48, child: Text(label, style: noteStyle)),
+        if (bullet)
+          const ExcludeSemantics(
+            child: Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: Text('•', style: TextStyle(fontSize: 18, height: 1.4)),
+            ),
+          ),
         Expanded(
           child: Text(
             text,

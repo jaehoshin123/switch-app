@@ -72,7 +72,10 @@ const Mistake = ({ mistake: { prompt, image, answers, typed, corrected, note } }
     {image ? <img src={image.src} alt={image.alt} /> : <h3>{prompt}</h3>}
     {typed && <p className="wrong" lang="en"><span lang="ko">내 답</span>{typed}</p>}
     {corrected && <p lang="en"><span lang="ko">고침</span>{corrected}</p>}
-    {answers.map((a) => <p key={a} lang="en"><span lang="ko">정답</span>{a}</p>)}
+    <div className="right" lang="en">
+      <span lang="ko">정답</span>
+      {answers.length > 1 ? <ul>{answers.map((a) => <li key={a}>{a}</li>)}</ul> : answers[0]}
+    </div>
     {note && <p className="note">{note}</p>}
   </li>
 );
