@@ -21,7 +21,12 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
 
   const reveal = () => card && !card.answer && api.reveal(card.id, work.draft);
   const next = () => (sense ? api.learned(sense.id) : card?.answer && api.next(card.id, work.usedTarget));
-  const again = () => card?.answer && !card.past && api.next(card.id, work.usedTarget, true);
+  const again = () => {
+    if (!card?.answer || card.past) return;
+    // 답을 처음부터 다시 쓰게 입력 칸을 비운다.
+    patchWork(track, card.id, { draft: "", usedTarget: false });
+    void api.retry(card.id);
+  };
   const previous = () => study?.hasPrevious && api.previous();
 
   useEffect(() => {

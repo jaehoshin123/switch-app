@@ -255,6 +255,18 @@ def reveal(body: s.RevealIn, db: Db, user: CurrentUser, state: State, now: Now) 
     return study_out(db, user, state, now)
 
 
+@router.post("/{track}/retry")
+def retry(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
+    """정답을 보기 전으로 돌아가 같은 문제를 다시 푼다."""
+    current_card(db, state, body.card_id)
+    if state.revealed:
+        state.revealed = False
+        state.retried = True
+        state.hint = 0
+        state.typed_answer = None
+    return study_out(db, user, state, now)
+
+
 @router.post("/{track}/previous")
 def previous(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
     """지난 문제를 정답과 함께 다시 보여 준다. 더 없으면 그대로 둔다."""
@@ -293,7 +305,7 @@ def next_card(body: s.NextIn, db: Db, user: CurrentUser, state: State, now: Now)
         db.add(progress)
     progress.last_seen_at = now
     progress.attempt_count += 1
-    record(db, user, card, now, again=body.again, hint=state.hint > 0)
+    record(db, user, card, now, again=state.retried, hint=state.hint > 0)
 
     db.add(
         StudyAttempt(
@@ -301,14 +313,14 @@ def next_card(body: s.NextIn, db: Db, user: CurrentUser, state: State, now: Now)
             content_id=card.id,
             track=state.track,
             answered_at=now,
-            rating=Rating.again if body.again else Rating.good,
+            rating=Rating.again if state.retried else Rating.good,
             hint_used=state.hint > 0,
             used_target=body.used_target if card.sense_id else None,
             typed_answer=state.typed_answer,
         )
     )
     # 문제 숙련도와 별개로, 목표 구동사를 힌트 없이 썼을 때만 의미 숙련도를 올린다.
-    if card.sense_id and body.used_target and not body.again and state.hint == 0:
+    if card.sense_id and body.used_target and not state.retried and state.hint == 0:
         db.execute(
             insert(SenseProgress)
             .values(user_id=user.id, sense_id=card.sense_id, mastery=1)

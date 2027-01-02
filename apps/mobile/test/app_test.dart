@@ -27,8 +27,7 @@ class FakeBackend {
   int solved = 0;
   bool past = false;
   final passwordRequests = <Map>[];
-  final nextRequests = <Map>[];
-  bool loggedIn = false;
+  bool loggedIn = true;
 
   Iterable<String> get calls => requests.map((r) => '${r.method} ${r.url.path}');
 
@@ -129,11 +128,14 @@ class FakeBackend {
         typed = body!['typed'] as String;
         revealed = true;
         reply = study(track);
+      case ['study', final track, 'retry']:
+        revealed = false;
+        typed = null;
+        reply = study(track);
       case ['study', final track, 'previous']:
         past = true;
         reply = study(track);
       case ['study', final track, 'next']:
-        nextRequests.add(body!);
         if (!past) {
           revealed = false;
           solved++;
@@ -177,11 +179,11 @@ void main() {
   late FakeBackend backend;
   late MemorySession session;
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(WidgetTester tester, {bool loggedIn = true}) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    backend = FakeBackend();
+    backend = FakeBackend()..loggedIn = loggedIn;
     session = MemorySession();
     final api = Api(client: MockClient(backend.handle), session: session);
     await tester.pumpWidget(SwitchApp(stores: Stores(api)));
@@ -190,12 +192,6 @@ void main() {
 
   Future<void> openTab(WidgetTester tester, String name) async {
     await tester.tap(find.text(name).last);
-    await tester.pumpAndSettle();
-  }
-
-  Future<void> openLogin(WidgetTester tester) async {
-    await tester.ensureVisible(find.text('로그인 · 회원가입'));
-    await tester.tap(find.text('로그인 · 회원가입'));
     await tester.pumpAndSettle();
   }
 
@@ -212,7 +208,6 @@ void main() {
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
     expect(backend.solved, 1);
-    expect(backend.nextRequests.single['again'], false);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
 
@@ -236,8 +231,7 @@ void main() {
   });
 
   testWidgets('이메일로 받은 인증번호로 비밀번호를 바꾼다', (tester) async {
-    await open(tester);
-    await openLogin(tester);
+    await open(tester, loggedIn: false);
     await tester.tap(find.text('비밀번호를 잊으셨나요?'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'me@example.com');
@@ -265,14 +259,12 @@ void main() {
 
   testWidgets('첫 응답으로 받은 세션을 저장하고 다음 요청에 보낸다', (tester) async {
     await open(tester);
-    await openLogin(tester);
     expect(session.value, 'token');
     expect(backend.requests.first.headers, isNot(contains('cookie')));
     expect(backend.requests.last.headers['cookie'], 'switch_session=token');
-    expect(find.text('회원가입'), findsOneWidget);
   });
 
-  testWidgets('구동사를 보고 나면 문장 문제가 이어지고, 다시를 누르면 다시 풀 문제로 보낸다', (tester) async {
+  testWidgets('구동사를 보고 나면 문장 문제가 이어진다', (tester) async {
     await open(tester);
     await openTab(tester, '구동사');
     for (var i = 1; i <= 3; i++) {
@@ -283,17 +275,25 @@ void main() {
     expect(backend.learned, {'s1', 's2', 's3'});
     expect(find.text('새 문제'), findsOneWidget);
     expect(find.text('다시'), findsNothing);
+  });
 
+  testWidgets('다시를 누르면 같은 문제를 빈 입력 칸부터 다시 푼다', (tester) async {
+    await open(tester);
+    await openTab(tester, '영단어');
+    await tester.enterText(find.byType(TextField), 'wrong');
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('다시'));
     await tester.pumpAndSettle();
-    expect(backend.nextRequests.single, {'cardId': 'exam-0', 'usedTarget': false, 'again': true});
+    expect(backend.solved, 0);
+    expect(find.bySemanticsLabel('문제 0'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+    expect(find.text('정답 확인'), findsOneWidget);
   });
 
   testWidgets('홈에서 오늘 할 양과 달력을 보고 바로 학습으로 간다', (tester) async {
     await open(tester);
-    expect(find.bySemanticsLabel('안녕하세요'), findsOneWidget);
+    expect(find.bySemanticsLabel('안녕하세요, 재호님'), findsOneWidget);
     expect(find.bySemanticsLabel('새 문제 8개, 복습 4개예요. 전에 못 한 1개가 넘어왔어요.'), findsOneWidget);
     expect(find.bySemanticsLabel('1월 6일 2문제 풀었어요 · 목표 2/12'), findsOneWidget);
     await tester.ensureVisible(find.text('5'));
@@ -301,6 +301,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('1월 5일 12문제 풀었어요 · 목표 12/12'), findsOneWidget);
 
+    await tester.ensureVisible(find.byTooltip('이전 달'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('이전 달'));
     await tester.pumpAndSettle();
     expect(find.text('2026년 12월'), findsOneWidget);
@@ -312,14 +314,15 @@ void main() {
     expect(backend.calls, contains('GET /api/study/word'));
   });
 
-  testWidgets('로그인하면 홈으로 돌아와 이름으로 인사한다', (tester) async {
-    await open(tester);
-    await openLogin(tester);
+  testWidgets('로그인 전에는 로그인 화면만 보이고, 로그인하면 홈이 열린다', (tester) async {
+    await open(tester, loggedIn: false);
+    expect(find.text('회원가입'), findsOneWidget);
+    expect(find.text('영단어'), findsNothing);
+    expect(backend.calls, everyElement('GET /api/account'));
     await tester.enterText(find.byType(TextField).at(0), 'jaeho');
     await tester.enterText(find.byType(TextField).at(1), 'password');
     await tester.tap(find.widgetWithText(FilledButton, '로그인'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('안녕하세요, 재호님'), findsOneWidget);
-    expect(find.text('아이디를 잊으셨나요?'), findsNothing);
   });
 }

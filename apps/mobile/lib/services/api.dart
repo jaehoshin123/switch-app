@@ -44,6 +44,9 @@ class Api {
   bool _restored = false;
   Future<void> _queue = Future.value();
 
+  /// 로그인이 풀린 것을 알았을 때
+  void Function()? onUnauthorized;
+
   /// 요청을 보낸 순서대로 처리한다. 처음 쓰는 사람의 첫 요청이 겹쳐 사용자가 둘 생기는 것도 막는다.
   Future<dynamic> send(String method, String path, [Object? body]) {
     final result = _queue.then((_) => _send(method, path, body));
@@ -70,6 +73,8 @@ class Api {
 
     final text = utf8.decode(response.bodyBytes);
     if (response.statusCode >= 400) {
+      // 로그인 요청의 401은 아이디나 비밀번호가 틀린 것이다.
+      if (response.statusCode == 401 && !path.startsWith('/account')) onUnauthorized?.call();
       throw ApiException(response.statusCode, _detail(text));
     }
     return text.isEmpty ? null : jsonDecode(text);

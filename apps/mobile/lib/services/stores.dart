@@ -81,8 +81,14 @@ class StudyStore extends Resource<Study> {
   Future<void> hint() => _post('hint', {'cardId': data!.card!.id});
   Future<void> restart() => _post('restart');
   Future<void> previous() => _post('previous');
-  Future<void> next({bool again = false}) =>
-      _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget, 'again': again});
+  Future<void> next() => _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget});
+
+  /// 정답을 보기 전으로 돌아가 처음부터 다시 쓴다.
+  Future<void> retry() {
+    draft.clear();
+    usedTarget = false;
+    return _post('retry', {'cardId': data!.card!.id});
+  }
 
   /// 구동사 카드를 다음으로 넘긴다.
   Future<void> learned() => _post('learned', {'senseId': data!.sense!.id});
@@ -168,7 +174,9 @@ class AccountStore extends Resource<Account> {
 }
 
 class Stores {
-  Stores(this.api);
+  Stores(this.api) {
+    api.onUnauthorized = () => account.reload();
+  }
 
   final Api api;
   late final study = {for (final track in Track.values) track: StudyStore(api, track)};
@@ -176,14 +184,13 @@ class Stores {
   late final home = HomeStore(api);
   late final account = AccountStore(api, _clear);
 
-  /// 전 사용자의 데이터를 버리고 홈은 바로 새로 받는다.
+  /// 화면은 열릴 때마다 새로 받는다.
   void _clear() {
     for (final store in study.values) {
       store.clear();
     }
     senses.clear();
     home.clear();
-    home.reload();
   }
 
   /// 학습 기록, 즐겨찾기, 설정을 모두 지운다. 실패하면 false

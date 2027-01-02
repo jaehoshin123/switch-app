@@ -20,8 +20,8 @@ from app.models import (
 )
 from app.scheduler import SERVED, local_day, local_midnight
 
-# 하루 새 문제 수. 모두 더해 10개다.
-DEFAULT_GOALS = {Track.word: 4, Track.sentence: 3, Track.exam: 2, Track.image: 1}
+# 하루 새 문제 수
+DEFAULT_GOALS = {Track.word: 50, Track.sentence: 7, Track.exam: 10, Track.image: 5}
 
 
 def done_by_day(db: Session, user: User, first: date, last: date) -> dict[tuple[date, str], int]:

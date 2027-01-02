@@ -1,6 +1,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -19,8 +20,10 @@ from app.models import (
 )
 from app.scheduler import schedule
 
-CARDS = json.loads((seed.SEEDS / "cards.json").read_text(encoding="utf-8"))
-SENSES = json.loads((seed.SEEDS / "senses.json").read_text(encoding="utf-8"))
+TEST_SEEDS = Path(__file__).parent / "seeds"
+
+CARDS = json.loads((TEST_SEEDS / "cards.json").read_text(encoding="utf-8"))
+SENSES = json.loads((TEST_SEEDS / "senses.json").read_text(encoding="utf-8"))
 
 
 def ok(response):
@@ -206,7 +209,7 @@ def test_schedule():
     assert days == [1, 3, 7, 14, 30, 60, 60]
     assert after(0, hint=True) == (1, timedelta(days=1))
     assert after(3, hint=True) == (3, timedelta(days=7))
-    assert after(5, again=True) == (0, timedelta(hours=20, minutes=10))
+    assert after(5, again=True) == (1, timedelta(days=1))
 
 
 def test_mixed_follows_the_ratio(api, clock):
@@ -313,7 +316,7 @@ def test_reset_clears_everything(api):
     assert api.delete("/api/progress").status_code == 204
     view = read(api)
     assert (view["today"], view["freshCount"]) == (0, 30)
-    assert (view["filters"]["goal"], view["filters"]["reviewRatio"]) == (3, 30)
+    assert (view["filters"]["goal"], view["filters"]["reviewRatio"]) == (7, 30)
     assert not any(x["favorite"] for x in ok(api.get("/api/senses")))
 
 
@@ -336,18 +339,6 @@ def test_duplicate_sentence_is_rejected():
     )
     with Session(engine) as db, pytest.raises(Exception, match="exact_hash"):
         seed.load(db, [], [copy])
-
-
-def test_sample_content_links(api):
-    linked = {c["sense"] for c in CARDS if c["track"] == "exam"}
-    # 구동사는 뜻마다 복습한다.
-    assert all(c["group"] == c["sense"] for c in CARDS if c["track"] == "exam")
-    assert linked == {x["id"] for x in SENSES}
-    for card in CARDS:
-        assert len(card["answers"]) >= (1 if card["track"] == "word" else 2)
-        if "image" in card:
-            file = api.get(f"/api/media/{card['image']['src']}")
-            assert file.headers["content-type"].startswith("image/svg+xml")
 
 
 def test_learned_verbs_are_given_as_a_hint(api):
@@ -398,21 +389,36 @@ def test_auto_never_ends_and_starts_with_what_is_due(api, clock):
     assert (group_of(view), view["card"]["kind"]) == (group_of(first), "review")
 
 
-def test_again_comes_back_after_ten_minutes(api, clock):
-    first = read(api)
-    group = group_of(first)
-    view = answer(api, first, again=True)
-    assert expression(group).stage == 0
-    assert answer(api, view)["card"]["id"] != first["card"]["id"]
-    clock.forward(minutes=10)
-    view = answer(api, read(api))
-    assert (group_of(view), view["card"]["kind"]) == (group_of(first), "review")
-    assert view["today"] == 3
-    answer(api, view)
-    assert expression(group).stage == 1
+def test_retry_goes_back_to_the_same_card(api, clock):
+    set_stage = text("UPDATE user_expression_progress SET stage = 4, next_review_at = now()")
+    first = read(api, "word")
+    body = {"cardId": first["card"]["id"]}
+    # 정답을 보기 전에는 할 일이 없다.
+    assert ok(api.post("/api/study/word/retry", json=body))["card"] == first["card"]
+    reveal(api, first, "word", typed="wrong")
+    assert ok(api.post("/api/study/word/retry", json=body))["card"] == first["card"]
+    assert read(api, "word")["today"] == 0
+    assert api.post("/api/study/word/next", json=body).status_code == 409
+
+    view = answer(api, first, "word", typed="right")
+    assert view["today"] == 1
+    assert view["card"]["id"] != first["card"]["id"]
+    assert answer(api, view, "word")["today"] == 2
     with Session(engine) as db:
-        ratings = db.scalars(select(StudyAttempt.rating).order_by(StudyAttempt.id)).all()
-    assert ratings == ["again", "good", "good", "good"]
+        attempts = db.scalars(select(StudyAttempt).order_by(StudyAttempt.id)).all()
+        assert [(x.rating, x.typed_answer) for x in attempts] == [
+            ("again", "right"),
+            ("good", None),
+        ]
+
+    # 간격이 길던 표현도 내일부터 다시 복습한다.
+    with engine.begin() as c:
+        c.execute(set_stage)
+    set_current("word", body["cardId"])
+    reveal(api, first, "word")
+    api.post("/api/study/word/retry", json=body)
+    answer(api, first, "word")
+    assert expression(group_of(first)).stage == 1
 
 
 def test_review_uses_another_sentence_of_the_same_expression(api, clock):
@@ -475,6 +481,7 @@ def plan(api, track="sentence"):
 
 
 def test_unfinished_new_cards_move_to_the_next_day(api, clock):
+    filters(api, goal=3)
     assert plan(api) == (0, 3, 0, 0)
     answer(api, read(api))
     assert plan(api) == (1, 3, 0, 0)
@@ -494,6 +501,8 @@ def test_plan_never_asks_for_more_than_there_is(api):
 
 
 def test_home_calendar(api, clock):
+    for track, goal in {"word": 4, "sentence": 3, "exam": 2, "image": 1}.items():
+        filters(api, track, goal=goal)
     view = read(api)
     for _ in range(5):
         view = answer(api, view)

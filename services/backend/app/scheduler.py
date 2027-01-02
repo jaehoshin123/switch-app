@@ -31,7 +31,6 @@ from app.models import (
 SERVED = ("sample", "approved")
 GROUP_GAP = 3
 REVIEW_DAYS = (1, 3, 7, 14, 30, 60)
-RETRY_AFTER = timedelta(minutes=10)
 # 새 구동사를 이만큼 본 뒤부터 먼저 본 것의 문장 문제를 낸다.
 SENSES_BEFORE_QUESTION = 3
 
@@ -48,10 +47,13 @@ def local_midnight(user: User, day: date) -> datetime:
 def schedule(
     user: User, stage: int, now: datetime, *, again: bool, hint: bool
 ) -> tuple[int, datetime]:
-    """(새 단계, 다음 복습 시각). 못 말했으면 처음부터, 힌트를 봤으면 간격을 늘리지 않는다."""
+    """(새 단계, 다음 복습 시각). 다시 풀었으면 1일부터, 힌트를 봤으면 늘리지 않는다."""
     if again:
-        return 0, now + RETRY_AFTER
-    stage = max(stage, 1) if hint else min(stage + 1, len(REVIEW_DAYS))
+        stage = 1
+    elif hint:
+        stage = max(stage, 1)
+    else:
+        stage = min(stage + 1, len(REVIEW_DAYS))
     # 몇 시에 풀었든 그날이 되면 바로 복습할 수 있게 하루의 시작에 맞춘다.
     day = local_day(user, now) + timedelta(days=REVIEW_DAYS[stage - 1])
     return stage, local_midnight(user, day)
@@ -254,5 +256,6 @@ def advance(db: Session, user: User, state: StudyState, now: datetime) -> None:
     state.current_sense_id = picked.id if isinstance(picked, Sense) else None
     state.past_id = None
     state.revealed = False
+    state.retried = False
     state.hint = 0
     state.typed_answer = None

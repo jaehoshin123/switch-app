@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
-import { BottomNav } from "@/components/BottomNav";
+import { AppShell } from "@/components/AppShell";
 
 export const metadata: Metadata = {
   title: "Switch",
@@ -21,8 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ko">
       <body>
         <div className="app">
-          {children}
-          <BottomNav />
+          <AppShell>{children}</AppShell>
         </div>
       </body>
     </html>

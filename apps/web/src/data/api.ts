@@ -52,6 +52,11 @@ function useResource<T>(path: string) {
           store(path, await job());
           setFailed(false);
         } catch (error) {
+          // 로그인이 풀렸으면 계정 상태를 다시 받아 로그인 화면으로 보낸다.
+          if (error instanceof ApiError && error.status === 401) {
+            const account = await request<Account>("GET", "/account").catch(() => null);
+            return account ? store("/account", account) : setFailed(true);
+          }
           // 다른 창에서 문제가 바뀌었으면 지금 상태를 다시 받는다.
           if (!(error instanceof ApiError && error.status === 409)) return setFailed(true);
           try {
@@ -97,7 +102,9 @@ export function useStudy(track: Track) {
     hint: (cardId: string) => send("POST", "hint", { cardId }),
     reveal: (cardId: string, typed: string) => send("POST", "reveal", { cardId, typed }),
     previous: () => send("POST", "previous"),
-    next: (cardId: string, usedTarget: boolean, again = false) => send("POST", "next", { cardId, usedTarget, again }),
+    next: (cardId: string, usedTarget: boolean) => send("POST", "next", { cardId, usedTarget }),
+    /** 정답을 보기 전으로 돌아간다. */
+    retry: (cardId: string) => send("POST", "retry", { cardId }),
     /** 구동사 카드를 다음으로 넘긴다. */
     learned: (senseId: string) => send("POST", "learned", { senseId }),
     showSense: (senseId: string) => send("POST", "sense", { senseId }),

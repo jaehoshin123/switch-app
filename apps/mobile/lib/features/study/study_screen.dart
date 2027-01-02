@@ -58,7 +58,7 @@ class _StudyScreenState extends State<StudyScreen> {
             ? null
             : StepButtons(
                 onPrevious: study.hasPrevious ? _store.previous : null,
-                onAgain: answered && !card!.past ? () => _store.next(again: true) : null,
+                onAgain: answered && !card!.past ? _store.retry : null,
                 next: sense != null || answered
                     ? '다음'
                     : card == null

@@ -10,6 +10,7 @@ from dotenv import dotenv_values
 from sqlalchemy import create_engine, make_url, text
 
 BACKEND = Path(__file__).parent.parent
+TEST_SEEDS = Path(__file__).parent / "seeds"
 
 
 def base_url():
@@ -38,6 +39,8 @@ def database():
     from app import seed
     from app.db import engine
 
+    # 실제 콘텐츠는 계속 늘어나므로 출제 규칙은 작은 고정 콘텐츠로 확인한다.
+    seed.SEEDS = TEST_SEEDS
     command.upgrade(Config(BACKEND / "alembic.ini"), "head")
     seed.main()
     yield
@@ -61,7 +64,7 @@ def clock():
 
 
 @pytest.fixture
-def api(clock):
+def guest(clock):
     from fastapi.testclient import TestClient
 
     from app.account import get_now
@@ -74,3 +77,16 @@ def api(clock):
     with TestClient(app) as client:
         yield client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def api(guest):
+    """로그인한 사용자"""
+    body = {
+        "name": "테스트",
+        "email": "test@example.com",
+        "username": "tester",
+        "password": "test-only-pass",
+    }
+    assert guest.post("/api/account/signup", json=body).status_code == 201
+    return guest

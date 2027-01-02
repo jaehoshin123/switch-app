@@ -121,8 +121,6 @@ class RevealIn(CardIn):
 
 class NextIn(CardIn):
     used_target: bool = False
-    # 못 말했으면 true. 약 10분 뒤에 다시 낸다.
-    again: bool = False
 
 
 class SenseIn(Api):

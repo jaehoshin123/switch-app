@@ -106,7 +106,7 @@ class _NavItem extends StatelessWidget {
   final AppIcon icon;
   final bool selected;
 
-  /// 홈은 아이콘과 이름을 함께 원으로 두른다.
+  /// 홈은 이름 없이 큰 아이콘만 원 한가운데에 둔다.
   final bool ring;
   final VoidCallback onTap;
 
@@ -117,7 +117,7 @@ class _NavItem extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         AppIconView(icon, color: color),
-        SizedBox(height: ring ? 1 : 3),
+        const SizedBox(height: 3),
         Text(
           label,
           maxLines: 1,
@@ -136,14 +136,16 @@ class _NavItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
+      label: ring ? label : null,
       child: InkResponse(
         onTap: onTap,
         radius: 40,
         child: Center(
           child: ring
               ? Container(
-                  width: 68,
-                  height: 68,
+                  width: 60,
+                  height: 60,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: selected ? AppColors.accentSoft : const Color(0xFFF3F6FB),
@@ -152,7 +154,7 @@ class _NavItem extends StatelessWidget {
                       color: selected ? AppColors.accent : const Color(0xFFC3CCDB),
                     ),
                   ),
-                  child: content,
+                  child: AppIconView(icon, size: 36, color: color),
                 )
               : content,
         ),

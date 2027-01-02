@@ -47,13 +47,13 @@ class _HomeTabState extends State<HomeTab> {
       final home = _home.data;
       final account = _account.data;
       final failed = _home.failed || _account.failed;
-      if (home == null || account == null) {
+      final profile = account?.profile;
+      if (home == null || account == null || profile == null) {
         return AppFrame(
           title: '홈',
           child: Waiting(failed: failed, onRetry: _reload),
         );
       }
-      final name = account.profile?.name;
       return AppFrame(
         title: '홈',
         child: Column(
@@ -61,7 +61,7 @@ class _HomeTabState extends State<HomeTab> {
           children: [
             if (failed) OfflineNote(onRetry: _reload),
             KoText(
-              name == null ? '안녕하세요' : '안녕하세요, $name님',
+              '안녕하세요, ${profile.name}님',
               style: const TextStyle(fontSize: 25, height: 1.35, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),
@@ -81,7 +81,7 @@ class _HomeTabState extends State<HomeTab> {
               ],
             ),
             const SizedBox(height: 16),
-            _AccountBox(stores: widget.stores, account: account),
+            _AccountBox(stores: widget.stores, profile: profile),
           ],
         ),
       );
@@ -157,10 +157,10 @@ class _TodayCard extends StatelessWidget {
 }
 
 class _AccountBox extends StatefulWidget {
-  const _AccountBox({required this.stores, required this.account});
+  const _AccountBox({required this.stores, required this.profile});
 
   final Stores stores;
-  final Account account;
+  final Profile profile;
 
   @override
   State<_AccountBox> createState() => _AccountBoxState();
@@ -174,33 +174,9 @@ class _AccountBoxState extends State<_AccountBox> {
     if (mounted) setState(() => _error = error);
   }
 
-  void _login() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(builder: (_) => LoginPage(store: widget.stores.account)),
-  );
-
   @override
   Widget build(BuildContext context) {
-    final profile = widget.account.profile;
-    if (profile == null) {
-      return CardBox(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const KoText(
-              '지금 기록은 이 휴대폰에만 이어져요. 가입하면 계정에 저장돼요.',
-              style: TextStyle(fontSize: 16, height: 1.5),
-            ),
-            TextButton(
-              onPressed: _login,
-              style: TextButton.styleFrom(padding: EdgeInsets.zero),
-              child: const Text('로그인 · 회원가입'),
-            ),
-          ],
-        ),
-      );
-    }
+    final profile = widget.profile;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

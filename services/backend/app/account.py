@@ -1,7 +1,7 @@
 """가입, 로그인, 사용자 식별
 
-로그인하지 않아도 쓸 수 있다. 처음 학습할 때 이름 없는 사용자를 만들고, 가입하면 그 사용자에
-계정 정보를 채워 기록이 그대로 이어진다.
+학습은 로그인해야 할 수 있다. 전에 로그인 없이 쓰던 브라우저에는 이름 없는 사용자가 남아 있고,
+거기서 가입하면 그 사용자에 계정 정보를 채워 기록이 그대로 이어진다.
 """
 
 import hashlib
@@ -90,11 +90,10 @@ def new_user(db: Session) -> User:
     return user
 
 
-def current_user(db: Db, response: Response, user: SessionUser, now: Now) -> User:
-    """학습 기록의 주인. 로그인하지 않았으면 이 브라우저용 사용자를 만든다."""
-    if user is None:
-        user = new_user(db)
-        start_session(db, response, user, now)
+def current_user(user: SessionUser) -> User:
+    """학습 기록의 주인"""
+    if user is None or user.username is None:
+        raise HTTPException(401, "로그인해 주세요.")
     return user
 
 

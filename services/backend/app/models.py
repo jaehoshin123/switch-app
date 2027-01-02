@@ -221,7 +221,7 @@ class ExpressionProgress(Base):
     user_id: Mapped[int] = user_key()
     track: Mapped[str] = mapped_column(primary_key=True)
     expression_group: Mapped[str] = mapped_column(primary_key=True)
-    # 0은 못 말해서 다시 풀 것, 1부터는 복습 간격의 단계
+    # 복습 간격의 단계. 1부터이고, 0은 "다시"를 10분 뒤에 내던 때의 기록이다.
     stage: Mapped[int]
     next_review_at: Mapped[datetime]
     started_at: Mapped[datetime]
@@ -272,7 +272,7 @@ class StudyAttempt(Base):
     content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"))
     track: Mapped[str]
     answered_at: Mapped[datetime]
-    # again은 "다시", good은 "다음". 평가 버튼이 없던 때의 기록은 비어 있다.
+    # again은 "다시"를 누른 뒤 넘긴 것, good은 한 번에 넘긴 것. 옛 기록은 비어 있다.
     rating: Mapped[str | None]
     hint_used: Mapped[bool]
     used_target: Mapped[bool | None]
@@ -301,6 +301,8 @@ class StudyState(Base):
         ForeignKey("study_attempts.id", ondelete="SET NULL")
     )
     revealed: Mapped[bool] = mapped_column(server_default=text("false"))
+    # 지금 문제에서 "다시"를 누른 적이 있는지
+    retried: Mapped[bool] = mapped_column(server_default=text("false"))
     # 0 없음, 1 첫 글자, 2 구동사 전체
     hint: Mapped[int] = mapped_column(server_default=text("0"))
     typed_answer: Mapped[str | None]

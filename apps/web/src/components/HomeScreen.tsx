@@ -23,19 +23,19 @@ export function HomeScreen() {
   const offline = failed || now.failed;
   const retry = () => { void reload(); void now.reload(); };
 
-  if (!now.home || !account) return <Waiting title={TITLE} failed={offline} onRetry={retry} />;
+  if (!now.home || !account?.profile) return <Waiting title={TITLE} failed={offline} onRetry={retry} />;
   return (
     <Screen title={TITLE} settings={null} action={null}>
       <div className="home">
         {offline && <Offline onRetry={retry} />}
-        <h2 className="greeting">안녕하세요{account.profile && <>, {account.profile.name}님</>}</h2>
+        <h2 className="greeting">안녕하세요, {account.profile.name}님</h2>
         <TodayCard today={now.home.today} />
         <Calendar key={now.home.day.slice(0, 7)} now={now.home} />
         <dl className="counts">
           <div><dt>지금까지 푼 문제</dt><dd>{account.answered}</dd></div>
           <div><dt>학습한 구동사 뜻</dt><dd>{account.learned}</dd></div>
         </dl>
-        <AccountBox account={account} logout={logout} />
+        <AccountBox profile={account.profile} logout={logout} />
       </div>
     </Screen>
   );
@@ -127,17 +127,8 @@ function Calendar({ now }: { now: Home }) {
   );
 }
 
-function AccountBox({ account, logout }: { account: Account; logout: () => Promise<string | null> }) {
+function AccountBox({ profile, logout }: { profile: NonNullable<Account["profile"]>; logout: () => Promise<string | null> }) {
   const [error, setError] = useState<string | null>(null);
-  const { profile } = account;
-  if (!profile)
-    return (
-      <section className="panel guest" aria-label="계정">
-        <p>지금 기록은 이 브라우저에만 이어져요. 가입하면 계정에 저장돼요.</p>
-        <Link href="/signup" className="text-button">회원가입</Link>
-        <Link href="/login" className="text-button">로그인</Link>
-      </section>
-    );
   return (
     <section aria-label="계정">
       <dl className="details">

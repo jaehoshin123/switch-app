@@ -14,14 +14,13 @@ const TABS = [
 
 export function BottomNav() {
   const path = usePathname();
-  // 로그인 화면들은 홈에서 연다.
   const now = TABS.find((t) => t.href !== "/" && path.startsWith(t.href))?.href ?? "/";
   return (
     <nav className="bottom-nav" aria-label="학습 메뉴">
       {TABS.map((t) => (
         <Link key={t.href} href={t.href} className={t.icon === "home" ? "ring" : undefined} aria-current={now === t.href ? "page" : undefined}>
           <span className="nav-icon"><Icon name={t.icon} /></span>
-          <span className="nav-label">{t.label}</span>
+          <span className={t.icon === "home" ? "sr-only" : "nav-label"}>{t.label}</span>
         </Link>
       ))}
     </nav>

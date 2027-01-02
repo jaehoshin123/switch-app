@@ -10,7 +10,7 @@ import { Waiting } from "./Screen";
 type Fields = Record<string, string>;
 type Send = (body: Fields) => Promise<string | null>;
 
-/** 로그인과 회원가입이 함께 쓰는 처리. 로그인된 상태면 마이페이지로 보낸다. */
+/** 로그인과 회원가입이 함께 쓰는 처리. 로그인된 상태면 홈으로 보낸다. */
 function useAuth() {
   const { account, failed, reload, login, signup } = useAccount();
   const router = useRouter();

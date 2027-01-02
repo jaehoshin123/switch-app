@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/theme.dart';
-import 'features/home_screen.dart';
+import 'features/account_gate.dart';
 import 'services/api.dart';
 import 'services/stores.dart';
 
@@ -26,6 +26,6 @@ class SwitchApp extends StatelessWidget {
     title: 'Switch',
     theme: appTheme,
     debugShowCheckedModeBanner: false,
-    home: HomeScreen(stores: stores),
+    home: AccountGate(stores: stores),
   );
 }

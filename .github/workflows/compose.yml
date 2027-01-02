@@ -37,14 +37,14 @@ jobs:
           persist-credentials: false
       - run: sed 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only/' .env.example > .env
       - run: docker compose up -d --build --wait --wait-timeout 180
-      - name: 화면과 API 확인
+      - name: 화면 확인
         run: |
           for page in "" words sentences phrasal-verbs images login forgot-password; do curl -fsS -o /dev/null "http://127.0.0.1:3000/$page"; done
-          curl -fsS http://127.0.0.1:3000/api/study/sentence | grep -q '"card":{"id"'
-      - name: 비밀번호 찾기 메일 확인
+      - name: 가입, 학습, 비밀번호 찾기 메일 확인
         run: |
-          post() { curl -fsS -H 'content-type: application/json' -d "$2" "http://127.0.0.1:3000/api/account/$1"; }
+          post() { curl -fsS -c cookies.txt -H 'content-type: application/json' -d "$2" "http://127.0.0.1:3000/api/account/$1"; }
           post signup '{"name":"CI","email":"ci@example.com","username":"ci_user","password":"ci-only-pass"}' > /dev/null
+          curl -fsS -b cookies.txt http://127.0.0.1:3000/api/study/sentence | grep -q '"card":{"id"'
           post password/forgot '{"email":"ci@example.com"}'
           for _ in $(seq 10); do curl -fsS http://127.0.0.1:8025/api/v1/messages | grep -q 'ci@example.com' && exit 0; sleep 1; done
           exit 1
