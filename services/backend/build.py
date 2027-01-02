@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from app.deploy import find_database
+from app.env import find_database
 
 # 미리 보기 배포가 진짜 DB를 바꾸지 않게 한다.
 if os.environ.get("VERCEL_ENV", "production") != "production":
