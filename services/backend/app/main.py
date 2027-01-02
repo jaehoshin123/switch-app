@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from app import account, home, library, study
 from app.account import Db
+from app.config import settings
 
 app = FastAPI(title="Switch API")
 app.include_router(account.router)
@@ -18,5 +19,6 @@ app.mount(study.MEDIA_URL, StaticFiles(directory=Path(__file__).parent.parent / 
 
 @app.get("/api/health")
 def health(db: Db) -> dict[str, str]:
+    """ai는 채점에 쓸 키가 들어 있는지만 알려 준다."""
     db.execute(text("SELECT 1"))
-    return {"status": "ok"}
+    return {"status": "ok", "ai": "on" if settings.llm_api_key.strip() else "no key"}
