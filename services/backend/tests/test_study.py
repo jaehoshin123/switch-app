@@ -88,7 +88,7 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
 @pytest.mark.parametrize("track", ["word", "sentence", "exam", "image"])
 def test_answers_are_hidden_until_reveal(api, track):
     if track == "exam":
-        filters(api, track, scope="all")
+        api.put("/api/senses/put-off-1/learned")
     view = read(api, track)
     card = next(c for c in CARDS if c["id"] == view["card"]["id"])
     assert view["card"]["answer"] is None
@@ -134,14 +134,6 @@ def test_first_requests_at_the_same_time(api):
     with ThreadPoolExecutor(6) as pool:
         views = list(pool.map(lambda _: read(api), range(6)))
     assert len({v["card"]["id"] for v in views}) == 1
-
-
-def test_similar_expressions_are_not_consecutive(api):
-    for _ in range(15):
-        api.delete("/api/progress")
-        filters(api, "exam", scope="all")
-        set_current("exam", "e02")
-        assert answer(api, read(api, "exam"), track="exam")["card"]["id"] != "e03"
 
 
 def test_review_shows_only_due_cards(api, clock):
@@ -293,16 +285,14 @@ def test_hint_steps_and_sense_mastery(api):
     def run(hints, again=False):
         api.delete("/api/progress")
         api.put("/api/senses/get-over-1/learned")
-        filters(api, "exam", scope="all")
-        set_current("exam", "e13")
         view = read(api, "exam")
         shown = []
         for _ in range(hints):
-            view = ok(api.post("/api/study/exam/hint", json={"cardId": "e13"}))
+            view = ok(api.post("/api/study/exam/hint", json={"cardId": view["card"]["id"]}))
             shown.append(view["card"]["hint"])
         if again:
             reveal(api, view, "exam")
-            ok(api.post("/api/study/exam/retry", json={"cardId": "e13"}))
+            ok(api.post("/api/study/exam/retry", json={"cardId": view["card"]["id"]}))
         answer(api, view, track="exam")
         with Session(engine) as db:
             return shown, db.scalars(select(SenseProgress)).one().mastery
@@ -314,7 +304,7 @@ def test_hint_steps_and_sense_mastery(api):
 
 def test_answers_tell_which_sentences_use_the_verb(api):
     api.put("/api/senses/put-off-1/learned")
-    filters(api, "exam", scope="all")
+    read(api, "exam")
     set_current("exam", "e01")
     target = reveal(api, read(api, "exam"), "exam")["card"]["answer"]["target"]
     assert target["used"] == [True, False]
@@ -353,14 +343,10 @@ def test_duplicate_sentence_is_rejected():
 
 
 def test_learned_verbs_are_given_as_a_hint(api):
-    filters(api, "exam", scope="all")
-    set_current("exam", "e13")
-    assert read(api, "exam")["card"]["learnedVerbs"] == []
+    api.put("/api/senses/get-over-1/learned")
+    assert read(api, "exam")["card"]["learnedVerbs"] == ["get over"]
     for sense in ("pick-up-1", "pick-up-2", "put-off-1", "come-up-1", "run-into-1"):
         api.put(f"/api/senses/{sense}/learned")
-    # 목표 구동사를 학습하지 않았으면 헷갈리는 목록을 주지 않는다.
-    assert read(api, "exam")["card"]["learnedVerbs"] == []
-    api.put("/api/senses/get-over-1/learned")
     verbs = read(api, "exam")["card"]["learnedVerbs"]
     assert len(verbs) == len(set(verbs)) == 4
     assert "get over" in verbs
@@ -432,54 +418,113 @@ def test_retry_goes_back_to_the_same_card(api, clock):
     assert expression(group_of(first)).stage == 1
 
 
+def sense_of(view):
+    return next(c["sense"] for c in CARDS if c["id"] == view["card"]["id"])
+
+
 def test_review_uses_another_sentence_of_the_same_expression(api, clock):
-    filters(api, "exam", scope="all")
+    api.put("/api/senses/pick-up-1/learned")
+    read(api, "exam")
     set_current("exam", "e02")
     answer(api, read(api, "exam"), track="exam")
     clock.forward(days=1)
-    assert filters(api, "exam", scope="review")["card"]["id"] == "e03"
-    answer(api, read(api, "exam"), track="exam")
+    # 복습은 카드를 먼저 다시 보고 시험에서 다른 문장으로 푼다.
+    view = filters(api, "exam", scope="review")
+    assert (view["sense"]["id"], view["sense"]["learned"], view["card"]) == (
+        "pick-up-1",
+        True,
+        None,
+    )
+    view = learn(api, view)
+    assert (view["sense"], view["card"]["id"]) == (None, "e03")
+    answer(api, view, track="exam")
     assert expression("pick-up-1").stage == 2
-    clock.forward(days=3)
-    assert read(api, "exam")["card"]["id"] == "e02"
 
 
-def test_phrasal_verbs_are_asked_a_few_cards_after_they_are_shown(api, clock):
-    view, steps = read(api, "exam"), []
-    for _ in range(8):
-        clock.forward(seconds=10)
-        if view["sense"]:
-            steps.append(("learn", view["sense"]["id"]))
-            view = learn(api, view)
-        else:
-            sense = next(c["sense"] for c in CARDS if c["id"] == view["card"]["id"])
-            steps.append(("ask", sense))
-            view = answer(api, view, track="exam")
+def test_cards_and_exam_are_separate(api, clock):
     ids = [x["id"] for x in SENSES]
-    assert steps == [
-        ("learn", ids[0]),
-        ("learn", ids[1]),
-        ("learn", ids[2]),
-        ("ask", ids[0]),
-        ("learn", ids[3]),
-        ("ask", ids[1]),
-        ("learn", ids[4]),
-        ("ask", ids[2]),
-    ]
-    for _ in range(40):
-        view = learn(api, view) if view["sense"] else answer(api, view, track="exam")
-    assert view["card"]["seen"]
+    view = read(api, "exam")
+    assert (view["card"], view["exam"]) == (None, {"done": 0, "total": 0})
+    for i in range(4):
+        assert view["sense"]["id"] == ids[i]
+        clock.forward(minutes=1)
+        view = learn(api, view)
+    assert (view["today"], view["exam"]) == (4, {"done": 0, "total": 4})
+
+    # 한 문제를 풀고 나가도 카드와 시험이 서로 바뀌지 않고 그대로 이어진다.
+    asked = [sense_of(view)]
+    view = answer(api, view, track="exam")
+    assert (view["exam"], view["sense"]["id"]) == ({"done": 1, "total": 4}, ids[4])
+    question = view["card"]["id"]
+    reveal(api, view, "exam")
+    view = learn(api, read(api, "exam"))
+    assert (view["card"]["id"], view["card"]["answer"] is None) == (question, False)
+    assert view["exam"] == {"done": 1, "total": 5}
+
+    # 못 푼 것은 다음 날에도 시험에 남고, 카드로 다시 나오지 않는다.
+    clock.forward(days=1)
+    view = read(api, "exam")
+    assert (view["card"]["id"], view["exam"]) == (question, {"done": 0, "total": 4})
+    assert view["hasPrevious"] is False
+    while view["card"]:
+        clock.forward(minutes=1)
+        asked.append(sense_of(view))
+        view = answer(api, view, track="exam")
+    assert sorted(asked) == sorted(ids[:5])
+    assert view["exam"] == {"done": 4, "total": 4}
+    assert view["hasPrevious"] is True
+    assert go_previous(api, "exam")["card"]["past"]
+
+
+def test_today_cards_leave_out_what_only_needs_the_exam(api, clock):
+    filters(api, "exam", goal=3)
+    view = read(api, "exam")
+    assert (view["today"], view["target"]) == (0, 3)
+    for _ in range(3):
+        view = learn(api, view)
+    answer(api, view, track="exam")
+    clock.forward(days=1)
+    view = read(api, "exam")
+    # 복습 1 + 새 구동사 3. 시험만 남은 2개는 시험에서 푼다.
+    assert (view["today"], view["target"], view["exam"]["total"]) == (0, 4, 2)
+    # 어제 보던 새 카드를 넘기면 복습할 카드부터 나온다.
+    assert not view["sense"]["learned"]
+    assert learn(api, view)["sense"]["learned"]
+
+
+def test_previous_walks_through_todays_phrasal_verbs(api, clock):
+    def previous():
+        return ok(api.post("/api/study/exam/previous-sense"))
+
+    ids = [x["id"] for x in SENSES]
+    view = read(api, "exam")
+    assert view["hasPreviousSense"] is False
+    for _ in range(3):
+        clock.forward(minutes=1)
+        view = learn(api, view)
+    assert [previous()["sense"]["id"] for _ in range(4)] == [ids[2], ids[1], ids[0], ids[0]]
+    view = read(api, "exam")
+    assert view["hasPreviousSense"] is False
+    for i in (1, 2, 3):
+        view = learn(api, view)
+        assert view["sense"]["id"] == ids[i]
+    assert (view["today"], view["exam"]["total"]) == (3, 3)
+
+
+def test_favorite_phrasal_verbs_can_be_repeated(api):
+    api.put("/api/favorites/senses/get-over-1", json={"on": True})
+    view = filters(api, "exam", scope="favorite")
+    assert view["sense"]["id"] == "get-over-1"
+    view = learn(api, view)
+    assert (view["sense"], view["seenCount"]) == (None, 1)
+    assert ok(api.post("/api/study/exam/restart"))["sense"]["id"] == "get-over-1"
 
 
 def test_showing_a_chosen_phrasal_verb_keeps_the_question(api):
-    view = read(api, "exam")
-    for _ in range(3):
-        view = learn(api, view)
+    view = learn(api, read(api, "exam"))
     question = view["card"]
     view = ok(api.post("/api/study/exam/sense", json={"senseId": "get-over-1"}))
-    assert (view["card"], view["sense"]["verb"]) == (None, "get over")
-    body = {"cardId": question["id"]}
-    assert api.post("/api/study/exam/reveal", json=body).status_code == 409
+    assert (view["card"], view["sense"]["verb"]) == (question, "get over")
     assert learn(api, view)["card"]["id"] == question["id"]
     body = {"senseId": "get-over-1"}
     assert api.post("/api/study/exam/learned", json=body).status_code == 409
@@ -562,7 +607,7 @@ def test_today_result_lists_mistakes(api, clock):
     solve("s01", typed="Something else.", track="sentence")
     assert result("sentence")["correct"] == 1
     api.put("/api/senses/get-over-1/learned")
-    filters(api, "exam", scope="all")
+    read(api, "exam")
     solve("e13", hint=True, track="exam")
     assert [x["reason"] for x in result("exam")["mistakes"]] == ["hint"]
     clock.forward(days=1)

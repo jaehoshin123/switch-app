@@ -107,6 +107,7 @@ export function useStudy(track: Track) {
     retry: (cardId: string) => send("POST", "retry", { cardId }),
     /** 구동사 카드를 다음으로 넘긴다. */
     learned: (senseId: string) => send("POST", "learned", { senseId }),
+    previousSense: () => send("POST", "previous-sense"),
     showSense: (senseId: string) => send("POST", "sense", { senseId }),
     setSenseFavorite: (senseId: string, on: boolean) =>
       run(async () => {

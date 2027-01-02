@@ -31,12 +31,11 @@ class FakeBackend {
 
   Iterable<String> get calls => requests.map((r) => '${r.method} ${r.url.path}');
 
-  /// 구동사 탭은 verb 1부터 보여 주고 세 개를 본 뒤 문제를 낸다.
-  bool get showsSense => !past && learned.length < 3;
-
   Map<String, Object?> study(String track) => {
-    'sense': track == 'exam' && showsSense ? senses[learned.length] : null,
-    'card': track == 'exam' && showsSense
+    'sense': track == 'exam' ? senses[learned.length] : null,
+    'hasPreviousSense': learned.isNotEmpty,
+    'exam': track == 'exam' ? {'done': solved, 'total': learned.length} : null,
+    'card': track == 'exam' && solved >= learned.length
         ? null
         : {
             'id': past ? '$track-old' : '$track-$solved',
@@ -290,7 +289,7 @@ void main() {
     expect(backend.requests.last.headers['cookie'], 'switch_session=token');
   });
 
-  testWidgets('구동사를 보고 나면 문장 문제가 이어진다', (tester) async {
+  testWidgets('구동사 카드를 본 뒤 시험을 보다가 나가도 이어서 본다', (tester) async {
     await open(tester);
     await openTab(tester, '구동사');
     for (var i = 1; i <= 3; i++) {
@@ -299,12 +298,37 @@ void main() {
       await tester.pumpAndSettle();
     }
     expect(backend.learned, {'s1', 's2', 's3'});
+    expect(find.text('verb 4'), findsOneWidget);
     expect(find.text('새로운 구동사'), findsOneWidget);
-    expect(find.text('다시'), findsNothing);
+    await tester.ensureVisible(find.text('구동사 시험 보기'));
+    await tester.tap(find.text('구동사 시험 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('verb 4'), findsNothing);
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
     expect(find.text('구동사를 활용한 문장'), findsOneWidget);
     expect(find.text('구동사를 쓰지 않은 문장'), findsOneWidget);
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('나가기'));
+    await tester.pumpAndSettle();
+    expect(find.text('verb 4'), findsOneWidget);
+    await tester.ensureVisible(find.text('시험 이어서 보기'));
+    await tester.tap(find.text('시험 이어서 보기'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('문제 1'), findsOneWidget);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('정답 확인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('다음'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('결과 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('75%'), findsOneWidget);
+    await tester.tap(find.text('이어서 학습하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('verb 4'), findsOneWidget);
   });
 
   testWidgets('다시를 누르면 같은 문제를 빈 입력 칸부터 다시 푼다', (tester) async {

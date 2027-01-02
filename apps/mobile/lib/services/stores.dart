@@ -89,20 +89,19 @@ class StudyStore extends Resource<Study> {
 
   /// 구동사 카드를 다음으로 넘긴다.
   Future<void> learned() => _post('learned', {'senseId': data!.sense!.id});
+  Future<void> previousSense() => _post('previous-sense');
   Future<void> showSense(String id) => _post('sense', {'senseId': id});
 
   Future<void> setFilters(Json filters) =>
       run(() async => parse(await api.send('PATCH', '$path/filters', filters)));
 
-  Future<void> toggleFavorite() {
-    final Study(:card, :sense) = data!;
-    return run(() async {
-      await (sense == null
-          ? api.send('PUT', '/favorites/cards/${card!.id}', {'on': !card.favorite})
-          : api.send('PUT', '/favorites/senses/${sense.id}', {'on': !sense.favorite}));
-      return fetch();
-    });
-  }
+  Future<void> _favorite(String path, bool on) => run(() async {
+    await api.send('PUT', '/favorites/$path', {'on': on});
+    return fetch();
+  });
+
+  Future<void> toggleCard(StudyCard card) => _favorite('cards/${card.id}', !card.favorite);
+  Future<void> toggleSense(Sense sense) => _favorite('senses/${sense.id}', !sense.favorite);
 }
 
 /// 구동사 목록

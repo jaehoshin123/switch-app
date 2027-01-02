@@ -1,4 +1,4 @@
-"""네 가지 연습(영단어, 문장, 활용 시험, 이미지)의 학습 흐름"""
+"""네 가지 연습(영단어, 문장, 구동사, 이미지)의 학습 흐름"""
 
 from datetime import datetime
 from typing import Annotated
@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import phrasal
+from app import phrasal_study as ps
 from app import schemas as s
 from app.account import CurrentUser, Db, Now
 from app.library import mark_learned, sense_out
@@ -27,7 +28,17 @@ from app.models import (
     User,
 )
 from app.plans import DEFAULT_GOALS, change_goal, done_by_day, today_plans
-from app.scheduler import SERVED, advance, filtered, is_due, is_fresh, local_day, record
+from app.scheduler import (
+    SERVED,
+    advance,
+    filtered,
+    is_due,
+    is_fresh,
+    local_day,
+    local_midnight,
+    record,
+    serve,
+)
 
 router = APIRouter(prefix="/api/study", tags=["study"])
 
@@ -53,14 +64,14 @@ State = Annotated[StudyState, Depends(locked_state)]
 
 
 def current_card(db: Session, state: StudyState, card_id: str) -> ContentItem:
-    if state.past_id or state.current_sense_id or state.current_id != card_id:
+    if state.past_id or state.current_id != card_id:
         raise HTTPException(409, "지금 문제가 바뀌었습니다.")
     return db.get_one(ContentItem, card_id)
 
 
-def past_attempts(user: User, state: StudyState):
-    """이 탭에서 푼 기록. 내려간 문제는 뺀다."""
-    return (
+def past_attempts(user: User, state: StudyState, now: datetime):
+    """이 탭에서 푼 기록. 내려간 문제는 빼고, 구동사 시험은 오늘 것만 본다."""
+    query = (
         select(StudyAttempt)
         .join(ContentItem)
         .where(
@@ -69,10 +80,16 @@ def past_attempts(user: User, state: StudyState):
             ContentItem.review_status.in_(SERVED),
         )
     )
+    if state.track == Track.exam:
+        today = local_midnight(user, local_day(user, now))
+        query = query.where(StudyAttempt.answered_at >= today)
+    return query
 
 
-def previous_attempt(db: Session, user: User, state: StudyState) -> StudyAttempt | None:
-    query = past_attempts(user, state).order_by(StudyAttempt.id.desc()).limit(1)
+def previous_attempt(
+    db: Session, user: User, state: StudyState, now: datetime
+) -> StudyAttempt | None:
+    query = past_attempts(user, state, now).order_by(StudyAttempt.id.desc()).limit(1)
     if state.past_id is not None:
         query = query.where(StudyAttempt.id < state.past_id)
     return db.scalar(query)
@@ -137,8 +154,37 @@ def card_out(
     )
 
 
+def next_sense(db: Session, user: User, state: StudyState, now: datetime) -> None:
+    """다음 학습 카드를 놓는다."""
+    db.flush()
+    picked = ps.pick_card(db, user, state, now)
+    state.current_sense_id = picked and picked.id
+    state.past_sense = False
+
+
+def start_over(db: Session, user: User, state: StudyState, now: datetime) -> None:
+    """필터가 바뀌었을 때처럼 처음부터 다시 고른다. 보던 시험은 그대로 둔다."""
+    state.seen_ids = []
+    db.flush()
+    (next_sense if state.track == Track.exam else advance)(db, user, state, now)
+
+
+def settle_exam(db: Session, user: User, state: StudyState) -> None:
+    """지금 시험 문제가 아직 풀 것이면 그대로 두고, 아니면 남은 것에서 고른다."""
+    card = db.get(ContentItem, state.current_id) if state.current_id else None
+    if card and ps.is_waiting(db, user, card):
+        return
+    question = ps.pick_question(db, user)
+    if card or question:
+        serve(state, question)
+
+
 def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.StudyOut:
     db.flush()
+    exam = state.track == Track.exam
+    if exam:
+        settle_exam(db, user, state)
+        db.flush()
     pool = filtered(state, user)
 
     def count(*conditions) -> int:
@@ -159,8 +205,7 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
     card_id = past.content_id if past else state.current_id
     card = db.get(ContentItem, card_id) if card_id else None
     sense = None
-    if state.current_sense_id and not past:
-        card = None
+    if state.current_sense_id:
         sense = db.get_one(Sense, state.current_sense_id)
         progress = db.get(SenseProgress, (user.id, sense.id))
         sense = sense_out(
@@ -170,10 +215,27 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
         )
     plan = today_plans(db, user, now)[state.track]
     today = local_day(user, now)
+    if exam:
+        done, target = ps.today_cards(db, user, now, plan.target)
+        fresh_count = ps.size(db, ps.fresh_cards(state, user))
+        due_count = ps.size(db, ps.due_cards(state, user, now))
+        tested, total = ps.exam_progress(db, user, now)
+    else:
+        done = done_by_day(db, user, today, today).get((today, state.track), 0)
+        target = plan.target
+        fresh_count = count(is_fresh(user))
+        due = pool.where(is_due(user, now)).with_only_columns(ContentItem.id)
+        due_count = db.scalar(
+            select(func.count(ContentItem.expression_group.distinct())).where(
+                ContentItem.id.in_(due)
+            )
+        )
     return s.StudyOut(
         card=card and card_out(db, user, state, card, past),
         sense=sense,
-        has_previous=previous_attempt(db, user, state) is not None,
+        has_previous=previous_attempt(db, user, state, now) is not None,
+        has_previous_sense=exam and ps.neighbor(db, user, state, now, forward=False) is not None,
+        exam=s.ExamOut(done=tested, total=total) if exam else None,
         filters=s.FiltersOut(
             mode=state.mode,
             scope=state.scope,
@@ -184,16 +246,12 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
             goal=state.goal,
             review_ratio=user.review_ratio,
         ),
-        today=done_by_day(db, user, today, today).get((today, state.track), 0),
-        target=plan.target,
+        today=done,
+        target=target,
         reviews=plan.reviews,
         carried=plan.carried,
-        fresh_count=count(is_fresh(user)),
-        due_count=db.scalar(
-            select(func.count(ContentItem.expression_group.distinct())).where(
-                ContentItem.id.in_(pool.where(is_due(user, now)).with_only_columns(ContentItem.id))
-            )
-        ),
+        fresh_count=fresh_count,
+        due_count=due_count,
         total=db.scalar(select(func.count()).select_from(ContentItem).where(*served)),
         seen_count=len(state.seen_ids),
         topics=options(ContentItem.topic),
@@ -205,8 +263,12 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
 @router.get("/{track}")
 def read(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
     """지금 문제를 돌려준다. 문제가 없을 때만 새로 고른다."""
+    if state.track == Track.exam:
+        if state.current_sense_id is None:
+            next_sense(db, user, state, now)
+        return study_out(db, user, state, now)
     card = db.get(ContentItem, state.current_id) if state.current_id else None
-    if not state.current_sense_id and (card is None or card.review_status not in SERVED):
+    if card is None or card.review_status not in SERVED:
         advance(db, user, state, now)
     return study_out(db, user, state, now)
 
@@ -224,18 +286,14 @@ def change_filters(
     if changes:
         for key, value in changes.items():
             setattr(state, key, value)
-        state.seen_ids = []
-        db.flush()
-        advance(db, user, state, now)
+        start_over(db, user, state, now)
     return study_out(db, user, state, now)
 
 
 @router.post("/{track}/restart")
 def restart(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
     """전체 랜덤·즐겨찾기를 처음부터 다시 푼다."""
-    state.seen_ids = []
-    db.flush()
-    advance(db, user, state, now)
+    start_over(db, user, state, now)
     return study_out(db, user, state, now)
 
 
@@ -271,7 +329,7 @@ def retry(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now) -> 
 @router.post("/{track}/previous")
 def previous(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
     """지난 문제를 정답과 함께 다시 보여 준다. 더 없으면 그대로 둔다."""
-    if attempt := previous_attempt(db, user, state):
+    if attempt := previous_attempt(db, user, state, now):
         state.past_id = attempt.id
     return study_out(db, user, state, now)
 
@@ -283,7 +341,7 @@ def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now)
         if db.get_one(StudyAttempt, state.past_id).content_id != body.card_id:
             raise HTTPException(409, "지금 문제가 바뀌었습니다.")
         state.past_id = db.scalar(
-            past_attempts(user, state)
+            past_attempts(user, state, now)
             .where(StudyAttempt.id > state.past_id)
             .order_by(StudyAttempt.id)
             .with_only_columns(StudyAttempt.id)
@@ -329,9 +387,12 @@ def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now)
                 set_={"mastery": SenseProgress.mastery + 1},
             )
         )
-    state.seen_ids = [*state.seen_ids, card.id]
-    db.flush()
-    advance(db, user, state, now)
+    if state.track == Track.exam:
+        serve(state, None)
+    else:
+        state.seen_ids = [*state.seen_ids, card.id]
+        db.flush()
+        advance(db, user, state, now)
     return study_out(db, user, state, now)
 
 
@@ -346,11 +407,20 @@ PhrasalState = Annotated[StudyState, Depends(phrasal_state)]
 def show_sense(
     body: s.SenseIn, db: Db, user: CurrentUser, state: PhrasalState, now: Now
 ) -> s.StudyOut:
-    """목록에서 고른 구동사를 보여 준다. 풀던 문제는 그대로 남아 이어서 풀 수 있다."""
+    """목록에서 고른 구동사를 보여 준다."""
     if db.get(Sense, body.sense_id) is None:
         raise HTTPException(404)
     state.current_sense_id = body.sense_id
-    state.past_id = None
+    state.past_sense = False
+    return study_out(db, user, state, now)
+
+
+@router.post("/exam/previous-sense")
+def previous_sense(db: Db, user: CurrentUser, state: PhrasalState, now: Now) -> s.StudyOut:
+    """오늘 본 카드를 거꾸로 다시 보여 준다. 더 없으면 그대로 둔다."""
+    if sense_id := ps.neighbor(db, user, state, now, forward=False):
+        state.current_sense_id = sense_id
+        state.past_sense = True
     return study_out(db, user, state, now)
 
 
@@ -358,12 +428,15 @@ def show_sense(
 def learned_sense(
     body: s.SenseIn, db: Db, user: CurrentUser, state: PhrasalState, now: Now
 ) -> s.StudyOut:
-    """구동사 카드를 다음으로 넘긴다."""
-    if state.past_id or state.current_sense_id != body.sense_id:
+    """카드를 다음으로 넘긴다. 학습한 구동사는 시험에 나온다."""
+    if state.current_sense_id != body.sense_id:
         raise HTTPException(409, "지금 구동사가 바뀌었습니다.")
-    mark_learned(db, user, body.sense_id, now)
-    state.current_sense_id = None
-    if state.current_id is None:
-        db.flush()
-        advance(db, user, state, now)
+    if state.past_sense:
+        if sense_id := ps.neighbor(db, user, state, now, forward=True):
+            state.current_sense_id = sense_id
+            return study_out(db, user, state, now)
+    else:
+        mark_learned(db, user, body.sense_id, now)
+        state.seen_ids = [*state.seen_ids, body.sense_id]
+    next_sense(db, user, state, now)
     return study_out(db, user, state, now)

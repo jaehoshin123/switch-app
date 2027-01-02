@@ -32,6 +32,7 @@ class AppFrame extends StatelessWidget {
     this.settings,
     this.onHome,
     this.onBack,
+    this.backLabel,
   });
 
   final String title;
@@ -46,6 +47,9 @@ class AppFrame extends StatelessWidget {
 
   /// 없으면 뒤로 버튼을 감춘다.
   final VoidCallback? onBack;
+
+  /// 뒤로 버튼에 함께 쓸 말
+  final String? backLabel;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -82,11 +86,18 @@ class AppFrame extends StatelessWidget {
             if (onBack != null)
               Positioned(
                 left: 6,
-                child: IconButton(
-                  tooltip: '뒤로',
-                  onPressed: onBack,
-                  icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-                ),
+                child: backLabel == null
+                    ? IconButton(
+                        tooltip: '뒤로',
+                        onPressed: onBack,
+                        icon: const Icon(Icons.arrow_back, color: AppColors.ink),
+                      )
+                    : TextButton.icon(
+                        onPressed: onBack,
+                        style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+                        icon: const Icon(Icons.arrow_back),
+                        label: Text(backLabel!),
+                      ),
               ),
             if (settings != null)
               Positioned(

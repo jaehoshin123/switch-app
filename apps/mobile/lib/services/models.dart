@@ -98,8 +98,11 @@ class Filters {
 class Study {
   Study(Json json)
     : card = json['card'] == null ? null : StudyCard(json['card'] as Json),
-      sense = json['sense'] == null ? null : Sense(json['sense'] as Json),
       hasPrevious = json['hasPrevious'] as bool,
+      sense = json['sense'] == null ? null : Sense(json['sense'] as Json),
+      hasPreviousSense = json['hasPreviousSense'] as bool,
+      tested = (json['exam'] as Json?)?['done'] as int? ?? 0,
+      testTotal = (json['exam'] as Json?)?['total'] as int? ?? 0,
       filters = Filters(json['filters'] as Json),
       today = json['today'] as int,
       target = json['target'] as int,
@@ -110,11 +113,17 @@ class Study {
       topics = _strings(json['topics']),
       patterns = _strings(json['patterns']);
 
+  /// 구동사 탭에서는 시험 문제
   final StudyCard? card;
-
-  /// 구동사 탭에서 문제 대신 보여 줄 구동사 카드
-  final Sense? sense;
   final bool hasPrevious;
+
+  /// 구동사 학습 카드
+  final Sense? sense;
+  final bool hasPreviousSense;
+
+  /// 구동사 시험에서 오늘 푼 수와, 남은 것까지 더한 수
+  final int tested;
+  final int testTotal;
   final Filters filters;
   final int today;
 

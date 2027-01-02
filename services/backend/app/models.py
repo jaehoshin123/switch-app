@@ -250,6 +250,8 @@ class SenseProgress(Base):
     user_id: Mapped[int] = user_key()
     sense_id: Mapped[str] = mapped_column(ForeignKey("phrasal_verb_senses.id"), primary_key=True)
     learned_at: Mapped[datetime | None]
+    # 마지막으로 학습한 날 처음 카드를 넘긴 때. 이 뒤에 문제를 풀지 않았으면 시험에 나온다.
+    studied_at: Mapped[datetime | None]
     mastery: Mapped[int] = mapped_column(server_default=text("0"))
 
 
@@ -299,8 +301,10 @@ class StudyState(Base):
     pattern: Mapped[str | None]
     favorites_only: Mapped[bool] = mapped_column(server_default=text("false"))
     current_id: Mapped[str | None] = mapped_column(ForeignKey("content_items.id"))
-    # 구동사 탭에서 보고 있는 구동사 카드. 있으면 문제보다 먼저 보여 준다.
+    # 구동사 탭에서 보고 있는 학습 카드. current_id는 구동사 시험의 지금 문제다.
     current_sense_id: Mapped[str | None] = mapped_column(ForeignKey("phrasal_verb_senses.id"))
+    # 이전 버튼으로 지난 카드를 보고 있는지
+    past_sense: Mapped[bool] = mapped_column(server_default=text("false"))
     # 이전 버튼으로 지난 문제를 보고 있으면 그 기록. 지금 문제는 current_id에 그대로 남는다.
     past_id: Mapped[int | None] = mapped_column(
         ForeignKey("study_attempts.id", ondelete="SET NULL")

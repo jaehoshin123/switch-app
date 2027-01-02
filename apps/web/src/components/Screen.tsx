@@ -8,6 +8,8 @@ interface Props {
   title: string;
   /** 뒤로 갈 주소. 없으면 뒤로 버튼을 감춘다. */
   back?: string;
+  /** 뒤로 버튼에 함께 쓸 말 */
+  backLabel?: string;
   /** 없으면 설정 버튼을 감춘다. */
   settings: ReactNode;
   action: ReactNode;
@@ -15,12 +17,12 @@ interface Props {
 }
 
 /** 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창 */
-export function Screen({ title, back, settings, action, children }: Props) {
+export function Screen({ title, back, backLabel, settings, action, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <header className="top">
-        {back && <Link href={back} className="icon-button back-button" aria-label="뒤로"><Icon name="back" /></Link>}
+        {back && <Link href={back} className={`back-button${backLabel ? "" : " icon-button"}`} aria-label={backLabel ?? "뒤로"}><Icon name="back" />{backLabel}</Link>}
         <Link href="/" className="brand" aria-label="Switch 홈으로">Switch</Link>
         {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
         <h1 className="sr-only">{title}</h1>

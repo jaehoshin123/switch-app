@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -23,6 +23,7 @@ from app.models import (
     StudyState,
     User,
 )
+from app.scheduler import local_day, local_midnight
 
 router = APIRouter(prefix="/api", tags=["library"])
 
@@ -41,13 +42,20 @@ def sense_out(sense: Sense, *, learned: bool, favorite: bool) -> s.SenseOut:
 
 
 def mark_learned(db: Session, user: User, sense_id: str, now: datetime) -> None:
-    """처음 학습한 때만 남긴다."""
-    statement = insert(SenseProgress).values(user_id=user.id, sense_id=sense_id, learned_at=now)
+    """처음 학습한 때와 마지막으로 학습한 때를 남긴다. 같은 날 다시 봐도 시험에 또 나오지 않는다."""
+    today = local_midnight(user, local_day(user, now))
+    statement = insert(SenseProgress).values(
+        user_id=user.id, sense_id=sense_id, learned_at=now, studied_at=now
+    )
     db.execute(
         statement.on_conflict_do_update(
             index_elements=["user_id", "sense_id"],
-            set_={"learned_at": now},
-            where=SenseProgress.learned_at.is_(None),
+            set_={
+                "learned_at": func.coalesce(SenseProgress.learned_at, now),
+                "studied_at": case(
+                    (SenseProgress.studied_at >= today, SenseProgress.studied_at), else_=now
+                ),
+            },
         )
     )
 

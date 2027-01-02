@@ -48,6 +48,7 @@ ul { list-style: none; padding: 0; }
 .brand { display: inline-block; margin: -8px -14px; padding: 8px 14px; text-decoration: none; font-size: 23px; line-height: 28px; font-weight: 700; color: var(--brand); letter-spacing: -.01em; }
 .settings-button { position: absolute; top: 6px; right: 8px; }
 .back-button { position: absolute; top: 6px; left: 8px; color: var(--ink); }
+.back-button:not(.icon-button) { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 8px; font-size: 17px; font-weight: 600; text-decoration: none; }
 
 /* 본문 */
 main { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 2px var(--pad) 16px; }
@@ -248,6 +249,12 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .mistakes p { display: flex; gap: 12px; padding: 5px 0; font-size: 18px; line-height: 1.4; font-weight: 600; word-break: normal; overflow-wrap: anywhere; }
 .mistakes p span { flex: none; width: 36px; color: var(--muted); font-size: 15px; line-height: 25px; font-weight: 400; }
 .mistakes .wrong { color: var(--muted); }
+
+/* 구동사 시험 */
+.secondary.exam-link { margin-top: 12px; justify-content: space-between; padding: 0 16px; font-variant-numeric: tabular-nums; }
+.exam-link span { display: flex; align-items: center; gap: 6px; color: var(--accent); }
+.secondary.exam-link[aria-disabled] { color: var(--muted); }
+.exam-note { margin-top: 14px; text-align: center; }
 
 /* 로그인, 회원가입 */
 .auth { padding-bottom: 28px; }

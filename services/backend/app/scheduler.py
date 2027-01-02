@@ -8,7 +8,7 @@ import random
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import Select, and_, exists, func, or_, select
+from sqlalchemy import Select, and_, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -17,22 +17,14 @@ from app.models import (
     ExpressionProgress,
     Favorite,
     Mode,
-    PhrasalVerb,
-    Scope,
-    Sense,
-    SenseFavorite,
-    SenseProgress,
     StudyAttempt,
     StudyState,
-    Track,
     User,
 )
 
 SERVED = ("sample", "approved")
 GROUP_GAP = 3
 REVIEW_DAYS = (1, 3, 7, 14, 30, 60)
-# 새 구동사를 이만큼 본 뒤부터 먼저 본 것의 문장 문제를 낸다.
-SENSES_BEFORE_QUESTION = 3
 
 
 def local_day(user: User, now: datetime) -> date:
@@ -122,17 +114,8 @@ def filtered(state: StudyState, user: User) -> Select[tuple[ContentItem]]:
     return query
 
 
-def is_guided(state: StudyState) -> bool:
-    """복습, 새 문제, 미리 복습을 알아서 이어 주는 기본 모드인지"""
-    if state.track == Track.exam:
-        return state.scope == Scope.learned
-    return state.mode == Mode.auto
-
-
-def pick_next(
-    db: Session, user: User, state: StudyState, now: datetime
-) -> ContentItem | Sense | None:
-    """다음 문제나 새 구동사. 조건에 맞는 것이 없으면 None이다."""
+def pick_next(db: Session, user: User, state: StudyState, now: datetime) -> ContentItem | None:
+    """다음 문제. 조건에 맞는 것이 없으면 None이다."""
     pool = filtered(state, user)
     fresh = is_fresh(user)
     recent = select(StudyAttempt.content_id).where(
@@ -190,20 +173,6 @@ def pick_next(
 
     unseen = ContentItem.id.not_in(state.seen_ids)
 
-    if state.track == Track.exam:
-        match state.scope:
-            case Scope.review:
-                return pick_due()
-            case Scope.favorite:
-                sense_favorite = exists().where(
-                    SenseFavorite.user_id == user.id, SenseFavorite.sense_id == ContentItem.sense_id
-                )
-                return pick(pool.where(unseen, or_(is_favorite(user), sense_favorite)))
-            case Scope.all:
-                return pick_due() or pick(pool.where(fresh))
-            case _:
-                return pick_phrasal(db, user, pool, pick_due) or pick_early()
-
     match state.mode:
         case Mode.new:
             return pick(pool.where(fresh))
@@ -220,42 +189,15 @@ def pick_next(
             return pick_due() or pick(pool.where(~_expression(user))) or pick_early()
 
 
-def pick_phrasal(
-    db: Session, user: User, pool: Select[tuple[ContentItem]], pick_due
-) -> ContentItem | Sense | None:
-    """새 구동사를 보여 주고, 두세 장 뒤에 그 구동사를 쓰는 문장 문제를 낸다."""
-    waiting = (
-        pool.join(
-            SenseProgress,
-            and_(SenseProgress.user_id == user.id, SenseProgress.sense_id == ContentItem.sense_id),
-        )
-        .where(SenseProgress.learned_at.is_not(None), ~_expression(user))
-        .order_by(SenseProgress.learned_at, ContentItem.sense_id, func.random())
-    )
-    senses = select(func.count(waiting.subquery().c.sense_id.distinct()))
-    if db.scalar(senses) >= SENSES_BEFORE_QUESTION:
-        return db.scalar(waiting.limit(1))
-    if due := pick_due():
-        return due
-    learned = select(SenseProgress.sense_id).where(
-        SenseProgress.user_id == user.id, SenseProgress.learned_at.is_not(None)
-    )
-    new_sense = db.scalar(
-        select(Sense)
-        .join(Sense.verb)
-        .where(Sense.id.in_(pool.with_only_columns(ContentItem.sense_id)), Sense.id.not_in(learned))
-        .order_by(PhrasalVerb.frequency_rank.nulls_last(), Sense.position)
-        .limit(1)
-    )
-    return new_sense or db.scalar(waiting.limit(1))
-
-
-def advance(db: Session, user: User, state: StudyState, now: datetime) -> None:
-    picked = pick_next(db, user, state, now)
-    state.current_id = picked.id if isinstance(picked, ContentItem) else None
-    state.current_sense_id = picked.id if isinstance(picked, Sense) else None
+def serve(state: StudyState, card: ContentItem | None) -> None:
+    """새 문제를 지금 문제로 놓는다."""
+    state.current_id = card and card.id
     state.past_id = None
     state.revealed = False
     state.retried = False
     state.hint = 0
     state.typed_answer = None
+
+
+def advance(db: Session, user: User, state: StudyState, now: datetime) -> None:
+    serve(state, pick_next(db, user, state, now))

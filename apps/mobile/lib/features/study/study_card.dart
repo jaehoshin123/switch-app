@@ -18,7 +18,7 @@ class StudyCardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final answer = card.answer;
-    final favorite = FavoriteButton(on: card.favorite, onPressed: store.toggleFavorite);
+    final favorite = FavoriteButton(on: card.favorite, onPressed: () => store.toggleCard(card));
     final answers = answer == null ? null : _Answers(store: store, answer: answer);
 
     if (card.imageSrc != null) {

@@ -76,11 +76,21 @@ class SenseOut(Api):
     favorite: bool
 
 
+class ExamOut(Api):
+    """구동사 시험 진행 상황"""
+
+    done: int
+    total: int
+
+
 class StudyOut(Api):
+    # 구동사 탭에서는 시험 문제
     card: CardOut | None
-    # 구동사 탭에서 문제 대신 보여 줄 구동사 카드
-    sense: SenseOut | None
     has_previous: bool
+    # 구동사 학습 카드
+    sense: SenseOut | None
+    has_previous_sense: bool
+    exam: ExamOut | None
     filters: FiltersOut
     today: int
     # 오늘 할 양. 그중 복습할 것과 전날에서 넘어온 새 문제

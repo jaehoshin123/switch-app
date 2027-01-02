@@ -1,22 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { Fragment, useEffect, type ReactNode } from "react";
 import { useStudy } from "@/data/api";
 import { patchWork, useUi, workFor } from "@/data/ui-state";
 import { matchWords, sameAsAny } from "@/domain/compare";
 import type { Card, Filters, Study, Track } from "@/domain/types";
+import { Icon } from "./icons";
 import { Favorite, Offline, Screen, Waiting } from "./Screen";
 import { SenseCard } from "./SenseCard";
 import { StudySettings } from "./Settings";
 
 const NEW: Record<Track, string> = { word: "새로운 단어", sentence: "새로운 문장", exam: "새로운 구동사", image: "새로운 이미지" };
 
-export function StudyScreen({ track, title }: { track: Track; title: string }) {
+/** exam이면 구동사 시험. 구동사 탭에서는 학습 카드만 보여 준다. */
+export function StudyScreen({ track, title, exam = false }: { track: Track; title: string; exam?: boolean }) {
   const ui = useUi();
   const api = useStudy(track);
   const { study, failed, reload } = api;
-  const card = study?.card;
-  const sense = study?.sense;
+  const cards = track === "exam" && !exam;
+  const card = cards ? null : study?.card;
+  const sense = cards ? study?.sense : null;
+  const hasPrevious = cards ? study?.hasPreviousSense : study?.hasPrevious;
+  const back = exam ? "/phrasal-verbs" : undefined;
   const work = workFor(ui, track, card?.id ?? "");
 
   const reveal = () => card && !card.answer && api.reveal(card.id, work.draft);
@@ -27,7 +33,7 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
     patchWork(track, card.id, { draft: "" });
     void api.retry(card.id);
   };
-  const previous = () => study?.hasPrevious && api.previous();
+  const previous = () => hasPrevious && (cards ? api.previousSense() : api.previous());
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -46,14 +52,15 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!study || !ui) return <Waiting title={title} failed={failed} onRetry={reload} />;
+  if (!study || !ui) return <Waiting title={title} back={back} failed={failed} onRetry={reload} />;
 
-  const { today, target } = study;
+  const today = exam ? study.exam!.done : study.today;
+  const target = exam ? study.exam!.total : study.target;
   const seen = sense ? sense.learned : card?.seen;
   const canRetry = card?.answer && !card.past;
-  const action = (card || sense || study.hasPrevious) && (
+  const action = (card || sense || hasPrevious) && (
     <div className={`step-actions${canRetry ? " with-again" : ""}`}>
-      <button type="button" className="secondary" disabled={!study.hasPrevious} onClick={previous}>이전</button>
+      <button type="button" className="secondary" disabled={!hasPrevious} onClick={previous}>이전</button>
       {canRetry && <button type="button" className="secondary" onClick={again}>다시</button>}
       {sense && <button type="button" className="primary" onClick={next}>다음</button>}
       {card && (card.answer
@@ -63,14 +70,14 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
   );
 
   return (
-    <Screen title={title} action={action}
-      settings={<StudySettings study={study} track={track} onChange={api.setFilters} onShowSense={api.showSense} onReset={reload} />}>
+    <Screen title={title} action={action} back={back} backLabel={exam ? "나가기" : undefined}
+      settings={!exam && <StudySettings study={study} track={track} onChange={api.setFilters} onShowSense={api.showSense} onReset={reload} />}>
       {failed && <Offline onRetry={reload} />}
       <div className="progress-row">
-        <span>{(sense || card) && (seen ? "복습" : NEW[track])}</span>
-        <span aria-label={`오늘 ${today}문제, 목표 ${target}문제`}><b>{today}</b> / {target.toLocaleString("ko-KR")}</span>
+        <span>{exam ? title : (sense || card) && (seen ? "복습" : NEW[track])}</span>
+        <span aria-label={exam ? `${target}문제 중 ${today}문제 풂` : `오늘 ${today}문제, 목표 ${target}문제`}><b>{today}</b> / {target.toLocaleString("ko-KR")}</span>
       </div>
-      <progress value={target ? Math.min(today, target) : 1} max={target || 1} aria-label="오늘 진행도" />
+      <progress value={target ? Math.min(today, target) : 1} max={target || 1} aria-label={exam ? "시험 진행도" : "오늘 진행도"} />
       {sense ? (
         <SenseCard sense={sense} onFavorite={() => api.setSenseFavorite(sense.id, !sense.favorite)} />
       ) : card ? (
@@ -93,12 +100,34 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
               }}
             />
           )} />
+      ) : exam ? (
+        <ExamEnd done={today} />
       ) : (
         <Empty study={study} track={track} onChange={api.setFilters} onRestart={api.restart} />
       )}
+      {cards && <ExamLink exam={study.exam!} />}
+      {exam && card && <p className="note exam-note">나가도 여기까지 저장돼서 이어서 볼 수 있어요.</p>}
     </Screen>
   );
 }
+
+/** 학습한 구동사 시험으로 가는 버튼 */
+function ExamLink({ exam: { done, total } }: { exam: NonNullable<Study["exam"]> }) {
+  if (!total) return <p className="secondary link-button exam-link" aria-disabled>구동사 시험<small>학습한 뒤에 볼 수 있어요</small></p>;
+  const [label, href] = done === total ? ["시험 결과 보기", "/today/exam"] : [done ? "시험 이어서 보기" : "구동사 시험 보기", "/phrasal-verbs/exam"];
+  return (
+    <Link href={href} className="secondary link-button exam-link">
+      {label}<span>{done ? `${done} / ${total}` : `${total}문제`}<Icon name="next" /></span>
+    </Link>
+  );
+}
+
+const ExamEnd = ({ done }: { done: number }) => (
+  <div className="card empty">
+    <p>{done ? "학습한 구동사 시험을 모두 봤어요." : "아직 시험 볼 구동사가 없어요."}</p>
+    <Link href={done ? "/today/exam" : "/phrasal-verbs"} className="text-button link-button">{done ? "결과 보기" : "구동사 학습하기"}</Link>
+  </div>
+);
 
 function StudyCard({ card, word, favorite, input, onHint }: {
   card: Card;
@@ -186,11 +215,12 @@ function Empty({ study, track, onChange, onRestart }: {
   onRestart: () => void;
 }) {
   const { mode, scope } = study.filters;
-  const repeatable = track === "exam" ? scope === "favorite" : mode === "random";
+  const repeatable = track === "exam" ? scope === "favorite" || scope === "all" : mode === "random";
   const reviewing = track === "exam" ? scope === "review" : mode === "review";
   const guided = track === "exam" ? scope === "learned" : mode === "auto";
   let message = "이 조건에서 풀 수 있는 새 문제를 모두 마쳤어요.";
-  if (guided) message = "조건에 맞는 문제가 없어요. 필터를 바꿔 보세요.";
+  if (guided && track === "exam") message = "지금 볼 구동사를 모두 봤어요.";
+  else if (guided) message = "조건에 맞는 문제가 없어요. 필터를 바꿔 보세요.";
   else if (reviewing) message = "지금 복습할 문제가 없어요.";
   else if (repeatable) message = study.seenCount ? "이번 세션의 문제를 모두 풀었어요." : "조건에 맞는 문제가 없어요.";
 

@@ -11,7 +11,7 @@ export interface Card {
   favorite: boolean;
   hint: string | null;
   hintLevel: number;
-  /** 활용 시험: 학습한 구동사 중에서 고르는 힌트 */
+  /** 구동사 시험: 학습한 구동사 중에서 고르는 힌트 */
   learnedVerbs: string[];
   /** 정답을 확인하기 전에는 서버가 보내지 않는다. */
   answer: {
@@ -38,9 +38,12 @@ export interface Filters {
 
 export interface Study {
   card: Card | null;
-  /** 구동사 탭에서 문제 대신 보여 줄 구동사 카드 */
-  sense: Sense | null;
   hasPrevious: boolean;
+  /** 구동사 학습 카드. 구동사 탭에서 card는 시험 문제다. */
+  sense: Sense | null;
+  hasPreviousSense: boolean;
+  /** 구동사 시험 진행 상황 */
+  exam: { done: number; total: number } | null;
   filters: Filters;
   today: number;
   /** 오늘 할 양. 그중 복습할 것과 전날에서 넘어온 새 문제 */
