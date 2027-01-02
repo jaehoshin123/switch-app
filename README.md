@@ -5,11 +5,30 @@
 [![compose](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/compose.yml)
 [![android](https://github.com/jaehoshin123/switch-app/actions/workflows/android.yml/badge.svg)](https://github.com/jaehoshin123/switch-app/actions/workflows/android.yml)
 
-아는 영어를 바로 말로 꺼내는 연습 앱. 영단어, 문장 한영 전환, 홈, 구동사, 이미지 전환 다섯 탭으로 되어 있다.
+아는 영어를 바로 꺼내 쓰는 연습 앱. 한국어나 그림을 보고 영어로 쓰면 AI가 맞고 틀림과 고칠 점을 알려 준다.
 
-![영단어 문제와 정답 비교 화면](docs/screens.png)
+**써 보기: https://switch-app-pink.vercel.app** (가입해야 학습할 수 있다)
 
-## 실행
+| 탭 | 하는 일 | 하루 새 문제 |
+|---|---|---|
+| 영단어 | 한국어 뜻을 보고 영단어 쓰기 | 50 |
+| 문장 한영 전환 | 한국어 문장을 영어로 쓰기 | 7 |
+| 홈 | 오늘의 학습, 학습 달력, 탭마다 오늘 정답률과 오답 다시 보기 | |
+| 구동사 | 구동사 카드로 배우고, 원할 때 시험 창을 열어 영작하기 | 10 |
+| 이미지 전환 | 그림을 영어로 설명하기 | 5 |
+
+- 웹은 Vercel과 Neon의 무료 요금제로 배포되어 있다. 안드로이드 앱은 같은 서버를 쓰는 개발용 버전이고, 스토어에는 없다. iOS 앱은 아직 없다.
+- 틀린 문제는 다음 날, 맞힌 문제는 간격을 늘려 가며 다시 나온다. 못 한 새 문제는 다음 날로 넘어간다.
+
+| 부분 | 기술 |
+|---|---|
+| 웹 | Next.js, TypeScript |
+| 안드로이드 | Flutter |
+| 백엔드 | FastAPI, SQLAlchemy, Alembic |
+| DB | PostgreSQL (PC에서는 Docker, 배포는 Neon) |
+| AI 채점 | Gemini Flash-Lite 무료 등급. 문제마다 한 번만 부르고 정해진 JSON으로 받는다 |
+
+## PC에서 실행
 
 Docker Desktop을 켠 뒤 실행한다.
 
@@ -18,7 +37,7 @@ Copy-Item .env.example .env   # 처음 한 번. 열어서 POSTGRES_PASSWORD를 �
 docker compose up -d --build --wait
 ```
 
-http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 있다. 모두 이 PC 안에서만 열린다.
+http://localhost:3000 을 연다. 배포된 앱과 DB가 달라서 계정과 기록도 따로다. API 문서는 http://localhost:8000/docs 에 있다. 모두 이 PC 안에서만 열린다.
 
 비밀번호 찾기 인증번호는 진짜 이메일로 가지 않고 개발용 메일함 http://localhost:8025 에 모인다. 진짜로 보내려면 `.env`에 `SMTP_HOST`, `SMTP_PORT`(587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 채우고 다시 켠다.
 
@@ -32,22 +51,24 @@ OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_A
 
 ### 멈추기와 DB
 
-- 멈추기: `docker compose down`. 학습 기록은 남는다. `-v`를 붙이면 기록까지 지워진다.
+- 멈추기: `docker compose down`. 학습 기록은 남고, `docker compose up -d --wait`로 다시 켠다. 배포된 앱에는 영향이 없다. `-v`를 붙이면 기록까지 지워진다.
 - DB 구조 맞추기와 예시 콘텐츠 넣기는 켤 때마다 `migrate`가 한다. 여러 번 해도 카드가 늘지 않는다.
 
 ## 인터넷에 배포하기
 
-[Vercel](https://vercel.com/new) 무료 요금제(개인, 비상업용만)에 웹과 백엔드를 함께 올리고, DB는 Neon 무료 요금제를 쓴다. 설정은 `vercel.json`에 있다.
+[Vercel](https://vercel.com/new) 무료 요금제(개인, 비상업용만)에 웹과 백엔드를 함께 올리고, DB는 Neon 무료 요금제를 쓴다. 설정은 `vercel.json`에 있다. 지금 배포된 앱도 이렇게 올렸다. `main`에 push하면 자동으로 다시 배포된다.
 
 1. Vercel에서 이 저장소를 Import한다. Root Directory는 그대로 두고, 환경 변수 `GEMINI_API_KEY`를 넣고 Deploy를 누른다. 아직 DB가 없어 로그인은 되지 않는다.
 2. 프로젝트의 Storage에서 Neon을 만들고 연결한다. 요금제는 Free. 지역은 `vercel.json`의 `regions`와 같아야 한다(지금은 미국 동부 `iad1`). 문제 하나를 넘길 때 DB에 26번쯤 물어서, 지역이 다르면 몇 초씩 걸린다.
 3. Deployments에서 Redeploy한다. 배포할 때마다 `services/backend/build.py`가 DB 구조를 맞추고 콘텐츠를 넣는다.
 
-그 뒤로는 `main`에 push하면 자동으로 배포된다. 비밀번호 찾기 메일은 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 환경 변수로 넣어야 나간다. 넣기 전에는 메일을 보낼 수 없다고 알려 준다.
+환경 변수를 바꿨을 때도 다시 배포해야 적용된다. `/api/health`를 열면 서버와 DB가 살아 있는지, AI 키가 들어갔는지(`"ai": "on"`) 볼 수 있다.
+
+비밀번호 찾기 메일은 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 환경 변수로 넣어야 나간다. 넣기 전에는 메일을 보낼 수 없다고 알려 준다.
 
 ## 구조
 
-브라우저 → Next.js(`apps/web`, `/api`를 넘겨줌) → FastAPI(`services/backend`) → PostgreSQL(`database`)
+브라우저 → Next.js(`apps/web`) → FastAPI(`services/backend`) → PostgreSQL. `/api` 요청은 PC에서는 Next.js가, 배포한 곳에서는 Vercel이 백엔드로 넘긴다.
 
 안드로이드 앱(`apps/mobile`, Flutter) → FastAPI. 웹과 같은 API를 쓴다.
 
@@ -59,14 +80,15 @@ OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_A
 | `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 이전/다음, 필터 |
 | `services/backend/app/grader.py` | 답 채점. AI 호출은 `ask_ai` 함수 하나에만 있다. 주소와 모델은 `.env`에서 바꾼다 |
 | `services/backend/app/limits.py` | 로그인, 가입, AI 호출 횟수 제한 |
-| `services/backend/app/deploy.py`, `build.py` | 인터넷에 배포할 때 쓰는 시작 파일과 준비 작업 |
+| `services/backend/app/deploy.py`, `services/backend/build.py`, `vercel.json` | 인터넷에 배포할 때 쓰는 시작 파일, 준비 작업, 설정 |
 | `services/backend/app/plans.py` | 하루 학습량과 못 한 양 넘기기 |
-| `services/backend/app/home.py` | 홈 화면의 오늘 현황과 달력 |
+| `services/backend/app/home.py`, `results.py` | 홈 화면의 오늘 현황과 달력, 탭마다 정답률과 오답 |
+| `services/backend/app/phrasal_study.py` | 구동사 카드와 시험에서 다음에 낼 것 고르기 |
 | `services/backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
 | `apps/web/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`), 비밀번호 찾기(`/forgot-password`) 화면 |
 | `services/backend/app/account.py` | 가입, 로그인, 비밀번호 찾기, 사용자 식별 |
 | `services/backend/app/models.py`, `services/backend/migrations` | DB 구조 |
-| `services/backend/seeds` | 예시 단어 608, 문장 219, 구동사 의미 124, 활용 시험 350, 이미지 30 |
+| `services/backend/seeds` | 콘텐츠: 단어 608, 문장 219, 구동사 의미 124, 구동사 시험 350, 이미지 30 |
 | `services/backend/media` | 이미지 문제의 그림. `/api/media`로 내보낸다 |
 | `apps/web/src/data` | API 호출, 이 브라우저에서 보던 위치와 입력 중인 내용 |
 | `apps/web/src/components` | 화면 |
@@ -95,7 +117,7 @@ cd apps/mobile
 flutter run
 ```
 
-서버를 외부에 열지 않아도 된다. 다른 서버를 쓰려면 `--dart-define=API_URL=https://주소`를 붙인다. 공개 서버는 반드시 https로 연다.
+서버를 외부에 열지 않아도 된다. 다른 서버를 쓰려면 `--dart-define=API_URL=https://주소`를 붙인다. 배포된 서버를 쓸 때는 `https://switch-app-pink.vercel.app`을 넣는다(아직 확인하지 않았다).
 
 | 검사 | 명령 |
 |---|---|
@@ -108,7 +130,7 @@ flutter run
 
 키보드: 스페이스바(입력 중에는 Enter) 정답 확인, 좌우 방향키 이전·다음
 
-## 임시로 정한 것
+## 지금 정해 둔 규칙
 
 - 로그인해야 학습할 수 있다. 로그인 전에는 로그인, 회원가입, 비밀번호 찾기 화면만 나온다. 전에 로그인 없이 쓰던 브라우저에서 가입하면 그 기록이 계정에 이어진다.
 - 비밀번호는 argon2id 해시로 저장한다. 이메일이 본인 것인지는 확인하지 않는다.
@@ -130,8 +152,13 @@ flutter run
 
 ## 꼭 할 일
 
-- [ ] **AI 채점을 오픈소스 LLM으로 옮기기** (비용 때문에 정한 일, 지금은 Gemini 무료 등급). `.env`의 `LLM_*`만 바꾸면 된다. 옮기기 전에 같은 답들을 두 모델로 채점해 판정이 얼마나 같은지 비교한다.
+- [ ] **AI 채점을 오픈소스 LLM으로 옮기기.** 비용 때문에 정한 일이고, 지금은 Gemini 무료 등급을 쓴다. OpenAI와 같은 형식의 서버면 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_API_KEY`만 바꾸면 된다. 옮기기 전에 같은 답들을 두 모델로 채점해 판정이 얼마나 같은지 비교한다.
 
-## 아직 없는 것
+## 남은 일
 
-로그인한 상태에서 비밀번호 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명
+- [ ] 콘텐츠를 사람이 검수하고 늘리기. 하루 50개씩이면 단어가 2주 안에 끝난다
+- [ ] 배포된 앱에 메일 계정을 연결해 비밀번호 찾기 켜기
+- [ ] 안드로이드 앱을 배포된 서버에 연결해 다시 빌드하기. 그다음 스토어용 서명
+- [ ] iOS 앱
+
+아직 없는 기능: 로그인한 상태에서 비밀번호 변경, 이메일 확인, 콘텐츠 대량 적재, 비슷한 문장 검사(임베딩), 안드로이드 앱의 구동사 검색
