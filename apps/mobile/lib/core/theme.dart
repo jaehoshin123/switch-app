@@ -12,6 +12,9 @@ abstract final class AppColors {
   static const track = Color(0xFFDDE4F0);
   static const quiet = Color(0xFFF1F4F9);
   static const danger = Color(0xFFB3261E);
+  static const dangerSoft = Color(0xFFFDEEEC);
+  static const good = Color(0xFF12693C);
+  static const goodSoft = Color(0xFFE5F5EC);
 }
 
 const pagePadding = 18.0;

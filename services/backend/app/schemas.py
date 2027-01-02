@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
@@ -29,6 +29,11 @@ class AnswerOut(Api):
 
     answers: list[str]
     typed: str | None
+    # 채점 결과. 채점하지 못했거나 채점이 없던 때의 기록이면 비어 있다.
+    correct: bool | None
+    # 틀린 곳만 고친 영어와 짧은 설명
+    corrected: str | None
+    note: str | None
     target: TargetOut | None
 
 
@@ -153,13 +158,14 @@ class MistakeOut(Api):
     image: ImageOut | None
     answers: list[str]
     typed: str | None
-    # 다시를 누름, 힌트를 봄, 영단어 철자가 다름
-    reason: Literal["again", "hint", "typed"]
+    corrected: str | None
+    note: str | None
 
 
 class ResultOut(Api):
     """한 탭의 오늘 결과"""
 
+    # done에는 채점하지 못한 것도 들어간다.
     done: int
     target: int
     correct: int

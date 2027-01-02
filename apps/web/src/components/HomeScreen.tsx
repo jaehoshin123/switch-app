@@ -45,7 +45,7 @@ function TodayCard({ today }: { today: Today[] }) {
   return (
     <section className="panel" aria-labelledby="today-title">
       <div className="panel-head">
-        <h3 id="today-title">오늘 학습</h3>
+        <h3 id="today-title">오늘의 학습</h3>
         <span><b>{done}</b> / {target}</span>
       </div>
       <progress value={target ? done : 1} max={target || 1} aria-label="오늘 진행도" />

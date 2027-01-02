@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import phrasal
+from app import grader, phrasal
 from app import phrasal_study as ps
 from app import schemas as s
 from app.account import CurrentUser, Db, Now
@@ -129,6 +129,7 @@ def card_out(
     answer = None
     if past or state.revealed:
         answers = card.answers
+        shown = past or state
         target = card.sense and s.TargetOut(
             verb=verb,
             meaning=card.sense.meaning,
@@ -137,7 +138,10 @@ def card_out(
         )
         answer = s.AnswerOut(
             answers=answers,
-            typed=(past or state).typed_answer,
+            typed=shown.typed_answer,
+            correct=shown.correct,
+            corrected=shown.corrected,
+            note=shown.note,
             target=target,
         )
     return s.CardOut(
@@ -307,22 +311,34 @@ def hint(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now) -> s
 
 @router.post("/{track}/reveal")
 def reveal(body: s.RevealIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
-    current_card(db, state, body.card_id)
+    """쓴 답을 채점하고 정답을 보여 준다."""
+    card = current_card(db, state, body.card_id)
     if not state.revealed:
         state.revealed = True
         state.typed_answer = body.typed.strip() or None
+        if verdict := grader.grade(card, state.typed_answer):
+            state.correct = verdict.correct
+            state.corrected = None if verdict.correct else verdict.corrected.strip() or None
+            state.note = verdict.note.strip() or None
     return study_out(db, user, state, now)
 
 
 @router.post("/{track}/retry")
 def retry(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
-    """정답을 보기 전으로 돌아가 같은 문제를 다시 푼다."""
+    """정답을 보기 전으로 돌아가 같은 문제를 다시 푼다. 기록에는 처음 채점한 결과가 남는다."""
     current_card(db, state, body.card_id)
     if state.revealed:
+        if state.first_try is None and state.correct is not None:
+            state.first_try = {
+                "typed_answer": state.typed_answer,
+                "correct": state.correct,
+                "corrected": state.corrected,
+                "note": state.note,
+                "hint": state.hint,
+            }
         state.revealed = False
-        state.retried = True
         state.hint = 0
-        state.typed_answer = None
+        state.typed_answer = state.correct = state.corrected = state.note = None
     return study_out(db, user, state, now)
 
 
@@ -352,6 +368,14 @@ def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now)
     card = current_card(db, state, body.card_id)
     if not state.revealed:
         raise HTTPException(409, "정답을 확인한 뒤에 넘어갈 수 있습니다.")
+    result = state.first_try or {
+        "typed_answer": state.typed_answer,
+        "correct": state.correct,
+        "corrected": state.corrected,
+        "note": state.note,
+        "hint": state.hint,
+    }
+    correct, hint = result["correct"], result["hint"] > 0
 
     progress = db.get(ContentProgress, (user.id, card.id))
     if progress is None:
@@ -364,7 +388,8 @@ def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now)
         db.add(progress)
     progress.last_seen_at = now
     progress.attempt_count += 1
-    record(db, user, card, now, again=state.retried, hint=state.hint > 0)
+    # 채점하지 못한 답은 맞았는지 모르니 틀린 것처럼 내일 다시 낸다.
+    record(db, user, card, now, again=not correct, hint=hint)
 
     db.add(
         StudyAttempt(
@@ -372,13 +397,16 @@ def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now)
             content_id=card.id,
             track=state.track,
             answered_at=now,
-            rating=Rating.again if state.retried else Rating.good,
-            hint_used=state.hint > 0,
-            typed_answer=state.typed_answer,
+            rating=None if correct is None else Rating.good if correct else Rating.again,
+            hint_used=hint,
+            typed_answer=result["typed_answer"],
+            correct=correct,
+            corrected=result["corrected"],
+            note=result["note"],
         )
     )
-    # 문제 숙련도와 별개로, 힌트 없이 한 번에 넘겼을 때만 의미 숙련도를 올린다.
-    if card.sense_id and not state.retried and state.hint == 0:
+    # 문제 숙련도와 별개로, 힌트 없이 맞혔을 때만 의미 숙련도를 올린다.
+    if card.sense_id and correct and not hint:
         db.execute(
             insert(SenseProgress)
             .values(user_id=user.id, sense_id=card.sense_id, mastery=1)

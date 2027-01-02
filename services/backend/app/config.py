@@ -13,5 +13,9 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     mail_from: str = "Switch <no-reply@switch.localhost>"
 
+    # 비어 있으면 정답과 똑같은지만 본다.
+    anthropic_api_key: str = ""
+    grader_model: str = "claude-haiku-5-5"
+
 
 settings = Settings()

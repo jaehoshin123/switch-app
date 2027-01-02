@@ -56,11 +56,7 @@ class _ResultScreenState extends State<ResultScreen> {
             );
           }
           final Result(:done, :target, :correct, :mistakes) = result;
-          final wrong = switch (track) {
-            Track.word => '다시를 눌렀거나 철자를 다르게 쓴',
-            Track.exam => '다시를 눌렀거나 힌트를 본',
-            _ => '다시를 누른',
-          };
+          final graded = correct + mistakes.length;
           return AppFrame(
             title: title,
             onBack: _back,
@@ -76,7 +72,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 KoText(title, style: _title),
                 const SizedBox(height: 16),
                 Center(
-                  child: _Ring(correct: correct, done: done),
+                  child: _Ring(correct: correct, done: graded),
                 ),
                 const SizedBox(height: 22),
                 Row(
@@ -94,7 +90,11 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                KoText('$wrong 문제는 오답이에요. 같은 문제를 여러 번 풀면 오늘 처음 푼 결과로 세요.', style: noteStyle),
+                KoText(
+                  '틀리게 쓰거나 비워 둔 문제는 오답이에요. 같은 문제를 여러 번 풀면 오늘 처음 푼 결과로 세요.'
+                  '${done > graded ? ' 채점하지 않은 ${done - graded}문제는 정답률에서 빠져요.' : ''}',
+                  style: noteStyle,
+                ),
               ],
             ),
           );
@@ -114,7 +114,7 @@ class _Ring extends StatelessWidget {
   Widget build(BuildContext context) {
     final percent = done == 0 ? 0 : (correct / done * 100).round();
     return Semantics(
-      label: done == 0 ? '아직 푼 문제가 없어요' : '정답률 $percent퍼센트',
+      label: done == 0 ? '아직 채점한 문제가 없어요' : '정답률 $percent퍼센트',
       excludeSemantics: true,
       child: SizedBox.square(
         dimension: 210,
@@ -139,7 +139,7 @@ class _Ring extends StatelessWidget {
                     style: const TextStyle(fontSize: 42, height: 1.1, fontWeight: FontWeight.w700),
                   ),
                 Text(
-                  done > 0 ? '정답률' : '아직 푼 문제가\n없어요',
+                  done > 0 ? '정답률' : '아직 채점한\n문제가 없어요',
                   textAlign: TextAlign.center,
                   style: noteStyle,
                 ),
@@ -204,23 +204,12 @@ class _MistakeCard extends StatelessWidget {
 
   final Mistake mistake;
 
-  static const _reasons = {'again': '다시 풀었어요', 'hint': '힌트를 봤어요', 'typed': '철자가 달라요'};
-
   @override
   Widget build(BuildContext context) => CardBox(
     padding: const EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          _reasons[mistake.reason] ?? '',
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.danger,
-          ),
-        ),
-        const SizedBox(height: 6),
         if (mistake.imageSrc case final src?)
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
@@ -242,7 +231,9 @@ class _MistakeCard extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         if (mistake.typed case final typed?) _line('내 답', typed, AppColors.muted),
+        if (mistake.corrected case final corrected?) _line('고침', corrected, AppColors.ink),
         for (final answer in mistake.answers) _line('정답', answer, AppColors.ink),
+        if (mistake.note case final note?) KoText(note, style: noteStyle),
       ],
     ),
   );

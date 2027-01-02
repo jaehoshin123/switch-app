@@ -9,17 +9,24 @@ import '../../services/models.dart';
 import '../../services/stores.dart';
 
 class StudyCardView extends StatelessWidget {
-  const StudyCardView({super.key, required this.store, required this.card, required this.onSubmit});
+  const StudyCardView({
+    super.key,
+    required this.store,
+    required this.card,
+    required this.onSubmit,
+    this.tag,
+  });
 
   final StudyStore store;
   final StudyCard card;
   final VoidCallback onSubmit;
+  final Widget? tag;
 
   @override
   Widget build(BuildContext context) {
     final answer = card.answer;
     final favorite = FavoriteButton(on: card.favorite, onPressed: () => store.toggleCard(card));
-    final answers = answer == null ? null : _Answers(store: store, answer: answer);
+    final answers = answer == null ? null : _Answers(store: store, answer: answer, past: card.past);
 
     if (card.imageSrc != null) {
       return Column(
@@ -42,6 +49,7 @@ class StudyCardView extends StatelessWidget {
                   ),
                 ),
               ),
+              if (tag != null) Positioned(top: 12, left: 12, child: tag!),
               Positioned(
                 top: 8,
                 right: 8,
@@ -54,19 +62,24 @@ class StudyCardView extends StatelessWidget {
             ],
           ),
           SizedBox(height: answers == null ? 24 : 16),
-          answers ??
-              KoText(
-                card.prompt,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
-              ),
+          if (answers != null)
+            answers
+          else ...[
+            KoText(
+              card.prompt,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+            _Draft(store: store, onSubmit: onSubmit),
+          ],
         ],
       );
     }
 
-    final typing = store.track == Track.word || store.track == Track.sentence;
     return CardBox(
       minHeight: promptCardHeight(context),
+      tag: tag,
       corner: favorite,
       alignment: answers == null ? Alignment.center : null,
       child: Column(
@@ -86,10 +99,11 @@ class StudyCardView extends StatelessWidget {
             ),
           ),
           if (answers != null) const SizedBox(height: 20),
-          answers ??
-              (typing
-                  ? _Draft(store: store, onSubmit: onSubmit)
-                  : _Hints(card: card, onHint: store.hint)),
+          if (answers == null && card.learnedVerbs.isNotEmpty) ...[
+            _Hints(card: card, onHint: store.hint),
+            const SizedBox(height: 16),
+          ],
+          answers ?? _Draft(store: store, onSubmit: onSubmit),
         ],
       ),
     );
@@ -163,18 +177,17 @@ class _Hints extends StatelessWidget {
 }
 
 class _Answers extends StatelessWidget {
-  const _Answers({required this.store, required this.answer});
+  const _Answers({required this.store, required this.answer, required this.past});
 
   final StudyStore store;
   final Answer answer;
+  final bool past;
 
   static const _heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
-  static const _mark = TextStyle(backgroundColor: AppColors.accentSoft);
 
   @override
   Widget build(BuildContext context) {
     final typed = answer.typed;
-    final word = store.track == Track.word;
     return Semantics(
       liveRegion: true,
       child: Column(
@@ -211,7 +224,10 @@ class _Answers extends StatelessWidget {
               ),
               child: Text(typed, style: const TextStyle(fontSize: 19, height: 1.4)),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+          ],
+          if (answer.correct != null || !past) _Verdict(answer),
+          if (typed != null || answer.correct != null) ...[
             const Text('정답', style: _heading),
             const SizedBox(height: 6),
           ],
@@ -220,23 +236,8 @@ class _Answers extends StatelessWidget {
               Text(used[i] ? '구동사를 활용한 문장' : '구동사를 쓰지 않은 문장', style: _heading),
               const SizedBox(height: 6),
             ],
-            _AnswerLine(text: text, typed: typed),
+            _AnswerLine(text),
           ],
-          if (typed != null)
-            word
-                ? KoText(
-                    sameAsAny(answer.answers, typed) ? '정답과 같아요.' : '정답과 달라요. 철자를 비교해 보세요.',
-                    style: noteStyle,
-                  )
-                : const Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: '색칠한 단어', style: _mark),
-                        TextSpan(text: '는 내 답에도 있어요.'),
-                      ],
-                    ),
-                    style: noteStyle,
-                  ),
           if (store.track == Track.image) const KoText('이 밖에도 여러 가지로 표현할 수 있어요.', style: noteStyle),
         ],
       ),
@@ -244,11 +245,66 @@ class _Answers extends StatelessWidget {
   }
 }
 
+/// 맞고 틀림과 고칠 점
+class _Verdict extends StatelessWidget {
+  const _Verdict(this.answer);
+
+  final Answer answer;
+
+  static const _mark = TextStyle(backgroundColor: AppColors.accentSoft, color: AppColors.accent);
+
+  @override
+  Widget build(BuildContext context) {
+    final Answer(:correct, :corrected, :note, :typed) = answer;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: switch (correct) {
+          null => AppColors.quiet,
+          true => AppColors.goodSoft,
+          false => AppColors.dangerSoft,
+        },
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          if (correct == null)
+            const KoText('지금은 채점하지 못했어요. 정답과 비교해 보세요.', style: TextStyle(fontSize: 16, height: 1.5))
+          else
+            Text(
+              correct ? '맞았어요' : '틀렸어요',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: correct ? AppColors.good : AppColors.danger,
+              ),
+            ),
+          if (corrected != null)
+            Text.rich(
+              TextSpan(
+                children: [
+                  for (final (i, part) in matchWords(corrected, typed ?? '').indexed) ...[
+                    if (i > 0) const TextSpan(text: ' '),
+                    TextSpan(text: part.word, style: part.same ? null : _mark),
+                  ],
+                ],
+              ),
+              style: const TextStyle(fontSize: 19, height: 1.4, fontWeight: FontWeight.w600),
+            ),
+          if (note != null) KoText(note, style: const TextStyle(fontSize: 16, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
 class _AnswerLine extends StatelessWidget {
-  const _AnswerLine({required this.text, required this.typed});
+  const _AnswerLine(this.text);
 
   final String text;
-  final String? typed;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -270,17 +326,8 @@ class _AnswerLine extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: typed == null
-                    ? [TextSpan(text: text)]
-                    : [
-                        for (final (i, part) in matchWords(text, typed!).indexed) ...[
-                          if (i > 0) const TextSpan(text: ' '),
-                          TextSpan(text: part.word, style: part.same ? _Answers._mark : null),
-                        ],
-                      ],
-              ),
+            child: Text(
+              text,
               style: const TextStyle(fontSize: 19, height: 1.4, fontWeight: FontWeight.w600),
             ),
           ),

@@ -1,4 +1,4 @@
-/// 내 답과 모범 답안을 눈으로 비교하기 위한 표시. 웹의 compare.ts와 같은 규칙이다.
+/// 내 답과 고친 답에서 고친 곳을 찾는다. 웹의 compare.ts와 같은 규칙이다.
 library;
 
 String _normalize(String word) => word
@@ -8,12 +8,6 @@ String _normalize(String word) => word
 
 List<String> _words(String text) =>
     text.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
-
-/// 대소문자와 띄어쓰기 차이는 무시하고 정답 중 하나와 같은지 본다.
-bool sameAsAny(List<String> answers, String typed) {
-  String flat(String text) => text.split(RegExp(r'[\s-]+')).map(_normalize).join();
-  return answers.any((answer) => flat(answer) == flat(typed));
-}
 
 /// 같은 순서로 겹치는 단어를 찾는다(최장 공통 부분열).
 List<({String word, bool same})> matchWords(String answer, String typed) {

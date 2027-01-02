@@ -194,9 +194,12 @@ def serve(state: StudyState, card: ContentItem | None) -> None:
     state.current_id = card and card.id
     state.past_id = None
     state.revealed = False
-    state.retried = False
+    state.first_try = None
     state.hint = 0
     state.typed_answer = None
+    state.correct = None
+    state.corrected = None
+    state.note = None
 
 
 def advance(db: Session, user: User, state: StudyState, now: datetime) -> None:

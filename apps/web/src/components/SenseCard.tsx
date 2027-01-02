@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import type { Sense } from "@/domain/types";
 import { Favorite } from "./Screen";
 
-export const SenseCard = ({ sense, onFavorite }: { sense: Sense; onFavorite: () => void }) => (
+export const SenseCard = ({ sense, tag, onFavorite }: { sense: Sense; tag: ReactNode; onFavorite: () => void }) => (
   <article className="card learn-card">
-    {sense.learned && <span className="position">학습함</span>}
+    {tag}
     <Favorite on={sense.favorite} onToggle={onFavorite} />
     <div className="verb">
       <h2 lang="en">{sense.verb}</h2>

@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useStudy } from "@/data/api";
 import { patchWork, useUi, workFor } from "@/data/ui-state";
-import { matchWords, sameAsAny } from "@/domain/compare";
+import { matchWords } from "@/domain/compare";
 import type { Card, Filters, Study, Track } from "@/domain/types";
 import { Icon } from "./icons";
-import { Favorite, Offline, Screen, Waiting } from "./Screen";
+import { Favorite, Offline, Screen, SeenTag, Waiting } from "./Screen";
 import { SenseCard } from "./SenseCard";
 import { StudySettings } from "./Settings";
 
+const TODAY: Record<Track, string> = { word: "오늘의 단어", sentence: "오늘의 문장", exam: "오늘의 구동사", image: "오늘의 이미지" };
 const NEW: Record<Track, string> = { word: "새로운 단어", sentence: "새로운 문장", exam: "새로운 구동사", image: "새로운 이미지" };
 
-/** exam이면 구동사 시험. 구동사 탭에서는 학습 카드만 보여 준다. */
-export function StudyScreen({ track, title, exam = false }: { track: Track; title: string; exam?: boolean }) {
+/** onClose가 있으면 겹쳐 뜬 창에서 보는 구동사 시험이다. 구동사 탭에서는 학습 카드만 보여 준다. */
+export function StudyScreen({ track, title, onClose }: { track: Track; title: string; onClose?: () => void }) {
+  const exam = onClose !== undefined;
+  const [examOpen, setExamOpen] = useState(false);
+  const [checking, setChecking] = useState(false);
   const ui = useUi();
   const api = useStudy(track);
   const { study, failed, reload } = api;
@@ -22,10 +26,14 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
   const card = cards ? null : study?.card;
   const sense = cards ? study?.sense : null;
   const hasPrevious = cards ? study?.hasPreviousSense : study?.hasPrevious;
-  const back = exam ? "/phrasal-verbs" : undefined;
   const work = workFor(ui, track, card?.id ?? "");
 
-  const reveal = () => card && !card.answer && api.reveal(card.id, work.draft);
+  const reveal = async () => {
+    if (!card || card.answer || checking) return;
+    setChecking(true);
+    await api.reveal(card.id, work.draft);
+    setChecking(false);
+  };
   const next = () => (sense ? api.learned(sense.id) : card?.answer && api.next(card.id));
   const again = () => {
     if (!card?.answer || card.past) return;
@@ -37,7 +45,7 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (!exam && document.querySelector("dialog[open]"))) return;
       const target = e.target as HTMLElement;
       if (target.closest("textarea, select, input:not([type=checkbox])")) return;
       if (e.key === " " && target.closest("button, a, input")) return;
@@ -52,11 +60,10 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  if (!study || !ui) return <Waiting title={title} back={back} failed={failed} onRetry={reload} />;
+  if (!study || !ui) return <Waiting title={title} onClose={onClose} failed={failed} onRetry={reload} />;
 
   const today = exam ? study.exam!.done : study.today;
   const target = exam ? study.exam!.total : study.target;
-  const seen = sense ? sense.learned : card?.seen;
   const canRetry = card?.answer && !card.past;
   const action = (card || sense || hasPrevious) && (
     <div className={`step-actions${canRetry ? " with-again" : ""}`}>
@@ -65,29 +72,30 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
       {sense && <button type="button" className="primary" onClick={next}>다음</button>}
       {card && (card.answer
         ? <button type="button" className="primary" onClick={next}>다음</button>
-        : <button type="button" className="primary" onClick={reveal}>정답 확인</button>)}
+        : <button type="button" className="primary" disabled={checking} onClick={reveal}>{checking ? "채점하고 있어요" : "정답 확인"}</button>)}
     </div>
   );
 
   return (
-    <Screen title={title} action={action} back={back} backLabel={exam ? "나가기" : undefined}
+    <Screen title={title} action={action} onClose={onClose}
       settings={!exam && <StudySettings study={study} track={track} onChange={api.setFilters} onShowSense={api.showSense} onReset={reload} />}>
       {failed && <Offline onRetry={reload} />}
       <div className="progress-row">
-        <span>{exam ? title : (sense || card) && (seen ? "복습" : NEW[track])}</span>
+        <span>{exam ? "학습한 구동사로 말해 보기" : TODAY[track]}</span>
         <span aria-label={exam ? `${target}문제 중 ${today}문제 풂` : `오늘 ${today}문제, 목표 ${target}문제`}><b>{today}</b> / {target.toLocaleString("ko-KR")}</span>
       </div>
       <progress value={target ? Math.min(today, target) : 1} max={target || 1} aria-label={exam ? "시험 진행도" : "오늘 진행도"} />
       {sense ? (
-        <SenseCard sense={sense} onFavorite={() => api.setSenseFavorite(sense.id, !sense.favorite)} />
+        <SenseCard sense={sense} tag={<SeenTag seen={sense.learned} fresh={NEW[track]} />} onFavorite={() => api.setSenseFavorite(sense.id, !sense.favorite)} />
       ) : card ? (
-        <StudyCard key={card.id} card={card} word={track === "word"}
+        <StudyCard key={card.id} card={card}
+          tag={!exam && <SeenTag seen={card.seen} fresh={NEW[track]} />}
           favorite={<Favorite on={card.favorite} onToggle={() => api.setFavorite(card.id, !card.favorite)} />}
           onHint={() => api.hint(card.id)}
-          input={(track === "sentence" || track === "word") && (
+          input={(
             <textarea
               className="draft" lang="en" rows={track === "word" ? 1 : 2} maxLength={300}
-              aria-label="영어로 입력(선택)" placeholder={track === "word" ? "단어를 입력해주세요" : "문장을 입력해주세요"}
+              aria-label="영어로 입력" readOnly={checking} placeholder={track === "word" ? "단어를 입력해주세요" : "문장을 입력해주세요"}
               autoCapitalize={track === "word" ? "none" : "sentences"} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               // 직전 문제를 입력으로 풀었다면 바로 이어서 쓸 수 있게 한다(화면 키보드가 뜨는 기기는 제외).
               autoFocus={study.lastTyped && matchMedia("(pointer: fine)").matches}
@@ -101,37 +109,54 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
             />
           )} />
       ) : exam ? (
-        <ExamEnd done={today} />
+        <ExamEnd done={today} onClose={onClose!} />
       ) : (
         <Empty study={study} track={track} onChange={api.setFilters} onRestart={api.restart} />
       )}
-      {cards && <ExamLink exam={study.exam!} />}
+      {cards && <ExamLink exam={study.exam!} onOpen={() => setExamOpen(true)} />}
+      {examOpen && <ExamWindow onClose={() => setExamOpen(false)} />}
       {exam && card && <p className="note exam-note">나가도 여기까지 저장돼서 이어서 볼 수 있어요.</p>}
     </Screen>
   );
 }
 
-/** 학습한 구동사 시험으로 가는 버튼 */
-function ExamLink({ exam: { done, total } }: { exam: NonNullable<Study["exam"]> }) {
-  if (!total) return <p className="secondary link-button exam-link" aria-disabled>구동사 시험<small>학습한 뒤에 볼 수 있어요</small></p>;
-  const [label, href] = done === total ? ["시험 결과 보기", "/today/exam"] : [done ? "시험 이어서 보기" : "구동사 시험 보기", "/phrasal-verbs/exam"];
+/** 구동사 화면 위에 겹쳐 뜨는 시험 창 */
+function ExamWindow({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, []);
   return (
-    <Link href={href} className="secondary link-button exam-link">
-      {label}<span>{done ? `${done} / ${total}` : `${total}문제`}<Icon name="next" /></span>
-    </Link>
+    <dialog ref={dialog} className="sheet exam-window" aria-label="구동사 시험" onClose={onClose}>
+      <StudyScreen track="exam" title="구동사 시험" onClose={() => dialog.current?.close()} />
+    </dialog>
   );
 }
 
-const ExamEnd = ({ done }: { done: number }) => (
+/** 학습한 구동사 시험을 여는 버튼 */
+function ExamLink({ exam: { done, total }, onOpen }: { exam: NonNullable<Study["exam"]>; onOpen: () => void }) {
+  if (!total) return <p className="secondary link-button exam-link" aria-disabled>구동사 시험<small>학습한 뒤에 볼 수 있어요</small></p>;
+  const amount = <span>{done ? `${done} / ${total}` : `${total}문제`}<Icon name="next" /></span>;
+  if (done === total) return <Link href="/today/exam" className="secondary link-button exam-link">시험 결과 보기{amount}</Link>;
+  return (
+    <button type="button" className="secondary link-button exam-link" onClick={onOpen}>
+      {done ? "시험 이어서 보기" : "구동사 시험 보기"}{amount}
+    </button>
+  );
+}
+
+const ExamEnd = ({ done, onClose }: { done: number; onClose: () => void }) => (
   <div className="card empty">
     <p>{done ? "학습한 구동사 시험을 모두 봤어요." : "아직 시험 볼 구동사가 없어요."}</p>
-    <Link href={done ? "/today/exam" : "/phrasal-verbs"} className="text-button link-button">{done ? "결과 보기" : "구동사 학습하기"}</Link>
+    {done
+      ? <Link href="/today/exam" className="text-button link-button">결과 보기</Link>
+      : <button type="button" className="text-button" onClick={onClose}>구동사 학습하기</button>}
   </div>
 );
 
-function StudyCard({ card, word, favorite, input, onHint }: {
+function StudyCard({ card, tag, favorite, input, onHint }: {
   card: Card;
-  word: boolean;
+  tag: ReactNode;
   favorite: ReactNode;
   input: ReactNode;
   onHint: () => void;
@@ -151,24 +176,20 @@ function StudyCard({ card, word, favorite, input, onHint }: {
         <>
           <h2>내 답</h2>
           <p className="my-answer" lang="en">{answer.typed}</p>
-          <h2>정답</h2>
         </>
       )}
+      <Verdict answer={answer} past={card.past} />
+      {(answer.typed || answer.correct !== null) && <h2>정답</h2>}
       <ul>
         {answer.answers.map((a, n) => (
           <li key={a}>
             {answer.target && <h2>{answer.target.used[n] ? "구동사를 활용한 문장" : "구동사를 쓰지 않은 문장"}</h2>}
             <p className="answer" lang="en">
-              {answer.typed
-                ? matchWords(a, answer.typed).map((w, i) => <Fragment key={i}>{i > 0 && " "}{w.same ? <mark>{w.word}</mark> : w.word}</Fragment>)
-                : a}
+              {a}
             </p>
           </li>
         ))}
       </ul>
-      {answer.typed && (word
-        ? <p className="note">{sameAsAny(answer.answers, answer.typed) ? "정답과 같아요." : "정답과 달라요. 철자를 비교해 보세요."}</p>
-        : <p className="note"><mark>색칠한 단어</mark>는 내 답에도 있어요.</p>)}
       {card.image && <p className="note">이 밖에도 여러 가지로 표현할 수 있어요.</p>}
     </section>
   );
@@ -178,24 +199,24 @@ function StudyCard({ card, word, favorite, input, onHint }: {
       <div className="image-card">
         <div className="photo">
           <img src={card.image.src} alt={card.image.alt} />
+          {tag}
           {favorite}
         </div>
-        {answers || <p className="image-prompt">{card.prompt}</p>}
+        {answers || <><p className="image-prompt">{card.prompt}</p>{input}</>}
       </div>
     );
 
   return (
     <div className={`card prompt-card${answer ? " revealed" : ""}`}>
+      {tag}
       {favorite}
       <p className="prompt">{card.prompt}</p>
-      {answers || input || (
+      {!answer && card.learnedVerbs.length > 0 && (
         <div className="hint" aria-live="polite">
-          {card.learnedVerbs.length > 0 && (
-            <div className="word-bank">
-              <span>학습한 구동사</span>
-              <ul>{card.learnedVerbs.map((v) => <li key={v} lang="en">{v}</li>)}</ul>
-            </div>
-          )}
+          <div className="word-bank">
+            <span>학습한 구동사</span>
+            <ul>{card.learnedVerbs.map((v) => <li key={v} lang="en">{v}</li>)}</ul>
+          </div>
           {card.hint && <b lang="en">{card.hint}</b>}
           {card.hintLevel < 2 && (
             <button type="button" className="text-button" onClick={onHint}>
@@ -204,6 +225,23 @@ function StudyCard({ card, word, favorite, input, onHint }: {
           )}
         </div>
       )}
+      {answers || input}
+    </div>
+  );
+}
+
+/** 맞고 틀림과 고칠 점 */
+function Verdict({ answer: { typed, correct, corrected, note }, past }: { answer: NonNullable<Card["answer"]>; past: boolean }) {
+  if (correct === null) return !past && <p className="verdict">지금은 채점하지 못했어요. 정답과 비교해 보세요.</p>;
+  return (
+    <div className={`verdict ${correct ? "right" : "wrong"}`}>
+      <b>{correct ? "맞았어요" : "틀렸어요"}</b>
+      {corrected && (
+        <p className="corrected" lang="en">
+          {matchWords(corrected, typed ?? "").map((w, i) => <Fragment key={i}>{i > 0 && " "}{w.same ? w.word : <mark>{w.word}</mark>}</Fragment>)}
+        </p>
+      )}
+      {note && <p>{note}</p>}
     </div>
   );
 }

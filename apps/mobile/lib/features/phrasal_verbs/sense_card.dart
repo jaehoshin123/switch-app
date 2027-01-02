@@ -12,13 +12,12 @@ class SenseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => CardBox(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+    padding: const EdgeInsets.fromLTRB(20, 54, 20, 18),
+    tag: SeenTag(seen: sense.learned, noun: Track.exam.noun),
     corner: FavoriteButton(on: sense.favorite, onPressed: onFavorite),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(sense.learned ? '학습함' : '', style: noteStyle),
-        const SizedBox(height: 18),
         SizedBox(
           width: double.infinity,
           child: Column(

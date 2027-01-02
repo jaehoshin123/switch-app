@@ -5,6 +5,8 @@ x-backend: &backend
   image: switch-app-backend
   environment:
     DATABASE_URL: postgresql+psycopg://switch:${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 넣으세요}@database:5432/switch
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    GRADER_MODEL: ${GRADER_MODEL:-claude-haiku-5-5}
     SMTP_HOST: ${SMTP_HOST:-mailbox}
     SMTP_PORT: ${SMTP_PORT:-1025}
     SMTP_USER: ${SMTP_USER:-}

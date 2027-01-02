@@ -8,8 +8,8 @@ interface Props {
   title: string;
   /** 뒤로 갈 주소. 없으면 뒤로 버튼을 감춘다. */
   back?: string;
-  /** 뒤로 버튼에 함께 쓸 말 */
-  backLabel?: string;
+  /** 겹쳐 뜬 창이면 닫는 동작. 로고 대신 제목과 나가기 버튼을 보여 준다. */
+  onClose?: () => void;
   /** 없으면 설정 버튼을 감춘다. */
   settings: ReactNode;
   action: ReactNode;
@@ -17,15 +17,16 @@ interface Props {
 }
 
 /** 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창 */
-export function Screen({ title, back, backLabel, settings, action, children }: Props) {
+export function Screen({ title, back, onClose, settings, action, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   return (
     <>
       <header className="top">
-        {back && <Link href={back} className={`back-button${backLabel ? "" : " icon-button"}`} aria-label={backLabel ?? "뒤로"}><Icon name="back" />{backLabel}</Link>}
-        <Link href="/" className="brand" aria-label="Switch 홈으로">Switch</Link>
+        {back && <Link href={back} className="back-button icon-button" aria-label="뒤로"><Icon name="back" /></Link>}
+        {onClose && <button type="button" className="back-button" onClick={onClose}><Icon name="close" />나가기</button>}
+        {!onClose && <Link href="/" className="brand" aria-label="Switch 홈으로">Switch</Link>}
         {/* 화면에는 보이지 않고 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다. */}
-        <h1 className="sr-only">{title}</h1>
+        <h1 className={onClose ? undefined : "sr-only"}>{title}</h1>
         {settings && (
           <button className="icon-button settings-button" type="button" aria-label="필터와 설정" onClick={() => dialog.current?.showModal()}>
             <Icon name="sliders" />
@@ -57,10 +58,15 @@ export function Favorite({ on, onToggle }: { on: boolean; onToggle: () => void }
   );
 }
 
+/** 카드 왼쪽 위에서 처음 보는 것과 복습을 나눠 알려 준다. */
+export const SeenTag = ({ seen, fresh }: { seen: boolean; fresh: string }) => (
+  <span className={`tag${seen ? " review" : ""}`}>{seen ? "복습" : fresh}</span>
+);
+
 /** 아직 받은 데이터가 없을 때 */
-export function Waiting({ title, back, failed, onRetry }: { title: string; back?: string; failed: boolean; onRetry: () => void }) {
+export function Waiting({ title, back, onClose, failed, onRetry }: { title: string; back?: string; onClose?: () => void; failed: boolean; onRetry: () => void }) {
   return (
-    <Screen title={title} back={back} settings={null} action={null}>
+    <Screen title={title} back={back} onClose={onClose} settings={null} action={null}>
       {failed ? (
         <div className="card empty">
           <p>서버에 연결하지 못했어요.</p>

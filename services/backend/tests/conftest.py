@@ -24,6 +24,8 @@ def base_url():
 
 _base = base_url()
 _test = _base.set(database=f"{_base.database}_test")
+# 테스트에서는 진짜 AI를 부르지 않는다.
+os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["DATABASE_URL"] = _test.render_as_string(hide_password=False)
 
 

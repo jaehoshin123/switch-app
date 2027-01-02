@@ -32,7 +32,7 @@ class AppFrame extends StatelessWidget {
     this.settings,
     this.onHome,
     this.onBack,
-    this.backLabel,
+    this.onClose,
   });
 
   final String title;
@@ -48,8 +48,8 @@ class AppFrame extends StatelessWidget {
   /// 없으면 뒤로 버튼을 감춘다.
   final VoidCallback? onBack;
 
-  /// 뒤로 버튼에 함께 쓸 말
-  final String? backLabel;
+  /// 겹쳐 뜬 창이면 닫는 동작. 로고 대신 제목과 나가기 버튼을 보여 준다.
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -61,43 +61,56 @@ class AppFrame extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             // 탭 이름은 화면 낭독기에만 읽힌다. 지금 위치는 하단 탭이 알려 준다.
-            Semantics(header: true, label: title, child: const SizedBox.shrink()),
-            Semantics(
-              button: onHome != null,
-              label: onHome != null ? 'Switch 홈으로' : 'Switch',
-              excludeSemantics: true,
-              onTap: onHome,
-              child: InkWell(
+            if (onClose != null)
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              )
+            else ...[
+              Semantics(header: true, label: title, child: const SizedBox.shrink()),
+              Semantics(
+                button: onHome != null,
+                label: onHome != null ? 'Switch 홈으로' : 'Switch',
+                excludeSemantics: true,
                 onTap: onHome,
-                borderRadius: BorderRadius.circular(12),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Text(
-                    'Switch',
-                    style: TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.brand,
+                child: InkWell(
+                  onTap: onHome,
+                  borderRadius: BorderRadius.circular(12),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Text(
+                      'Switch',
+                      style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.brand,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
             if (onBack != null)
               Positioned(
                 left: 6,
-                child: backLabel == null
-                    ? IconButton(
-                        tooltip: '뒤로',
-                        onPressed: onBack,
-                        icon: const Icon(Icons.arrow_back, color: AppColors.ink),
-                      )
-                    : TextButton.icon(
-                        onPressed: onBack,
-                        style: TextButton.styleFrom(foregroundColor: AppColors.ink),
-                        icon: const Icon(Icons.arrow_back),
-                        label: Text(backLabel!),
-                      ),
+                child: IconButton(
+                  tooltip: '뒤로',
+                  onPressed: onBack,
+                  icon: const Icon(Icons.arrow_back, color: AppColors.ink),
+                ),
+              ),
+            if (onClose != null)
+              Positioned(
+                left: 6,
+                child: TextButton.icon(
+                  onPressed: onClose,
+                  style: TextButton.styleFrom(foregroundColor: AppColors.ink),
+                  icon: const Icon(Icons.close),
+                  label: const Text('나가기'),
+                ),
               ),
             if (settings != null)
               Positioned(
@@ -161,11 +174,37 @@ void _openSettings(BuildContext context, WidgetBuilder builder) => showModalBott
   ),
 );
 
-/// 테두리 카드. 오른쪽 위에 즐겨찾기 같은 버튼을 둘 수 있다.
+/// 카드 왼쪽 위에서 처음 보는 것과 복습을 나눠 알려 준다.
+class SeenTag extends StatelessWidget {
+  const SeenTag({super.key, required this.seen, required this.noun});
+
+  final bool seen;
+  final String noun;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: seen ? AppColors.accentSoft : AppColors.quiet,
+      borderRadius: BorderRadius.circular(8),
+    ),
+    child: Text(
+      seen ? '복습' : '새로운 $noun',
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: seen ? AppColors.accent : AppColors.muted,
+      ),
+    ),
+  );
+}
+
+/// 테두리 카드. 왼쪽 위에 표시를, 오른쪽 위에 즐겨찾기 같은 버튼을 둘 수 있다.
 class CardBox extends StatelessWidget {
   const CardBox({
     super.key,
     required this.child,
+    this.tag,
     this.corner,
     this.minHeight = 0,
     this.padding = const EdgeInsets.fromLTRB(20, 52, 20, 20),
@@ -173,6 +212,7 @@ class CardBox extends StatelessWidget {
   });
 
   final Widget child;
+  final Widget? tag;
   final Widget? corner;
   final double minHeight;
   final EdgeInsets padding;
@@ -192,6 +232,7 @@ class CardBox extends StatelessWidget {
         ),
         child: child,
       ),
+      if (tag != null) Positioned(top: 12, left: 12, child: tag!),
       if (corner != null) Positioned(top: 4, right: 4, child: corner!),
     ],
   );

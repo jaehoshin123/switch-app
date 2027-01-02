@@ -54,6 +54,9 @@ class FakeBackend {
                       if (track == 'exam') 'My wallet is at home.',
                     ],
                     'typed': typed,
+                    'correct': past ? null : false,
+                    'corrected': past ? null : 'I forgot my bag.',
+                    'note': past ? null : 'it → my bag',
                     'target': track == 'exam'
                         ? {
                             'verb': 'verb 1',
@@ -168,7 +171,8 @@ class FakeBackend {
               'image': null,
               'answers': ['postpone'],
               'typed': 'postpon',
-              'reason': 'typed',
+              'corrected': 'postpone',
+              'note': '철자를 확인해요.',
             },
           ],
         };
@@ -228,7 +232,10 @@ void main() {
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
     expect(find.text('I forgot it'), findsOneWidget);
-    expect(find.text('I forgot my wallet.', findRichText: true), findsOneWidget);
+    expect(find.text('I forgot my wallet.'), findsOneWidget);
+    expect(find.text('틀렸어요'), findsOneWidget);
+    expect(find.text('I forgot my bag.', findRichText: true), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('it → my bag')), findsWidgets);
 
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
@@ -301,14 +308,17 @@ void main() {
     expect(find.text('verb 4'), findsOneWidget);
     expect(find.text('새로운 구동사'), findsOneWidget);
     await tester.ensureVisible(find.text('구동사 시험 보기'));
+    expect(find.byType(TextField), findsNothing);
     await tester.tap(find.text('구동사 시험 보기'));
     await tester.pumpAndSettle();
-    expect(find.text('verb 4'), findsNothing);
+    // 구동사 화면 위에 겹쳐 뜬다.
+    expect(find.text('verb 4'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
     expect(find.text('구동사를 활용한 문장'), findsOneWidget);
     expect(find.text('구동사를 쓰지 않은 문장'), findsOneWidget);
-    await tester.tap(find.text('다음'));
+    await tester.tap(find.text('다음').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('나가기'));
     await tester.pumpAndSettle();
@@ -320,7 +330,7 @@ void main() {
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('정답 확인'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('다음'));
+      await tester.tap(find.text('다음').last);
       await tester.pumpAndSettle();
     }
     await tester.tap(find.text('결과 보기'));
@@ -370,6 +380,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('미루다'), findsOneWidget);
     expect(find.text('postpon'), findsOneWidget);
+    expect(find.bySemanticsLabel('철자를 확인해요.'), findsOneWidget);
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('이어서 학습하기'));
@@ -381,10 +392,10 @@ void main() {
   testWidgets('상단 Switch를 누르면 홈으로 간다', (tester) async {
     await open(tester);
     await openTab(tester, '영단어');
-    expect(find.text('오늘 학습'), findsNothing);
+    expect(find.text('오늘의 학습'), findsNothing);
     await tester.tap(find.text('Switch'));
     await tester.pumpAndSettle();
-    expect(find.text('오늘 학습'), findsOneWidget);
+    expect(find.text('오늘의 학습'), findsOneWidget);
   });
 
   testWidgets('로그인 전에는 로그인 화면만 보이고, 로그인하면 홈이 열린다', (tester) async {

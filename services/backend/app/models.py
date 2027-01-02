@@ -14,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -278,12 +279,17 @@ class StudyAttempt(Base):
     content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"))
     track: Mapped[str]
     answered_at: Mapped[datetime]
-    # again은 "다시"를 누른 뒤 넘긴 것, good은 한 번에 넘긴 것. 옛 기록은 비어 있다.
+    # again은 틀린 것, good은 맞은 것, 비어 있으면 채점하지 못한 것.
+    # 채점이 없던 때에는 "다시"를 눌렀는지를 뜻했다.
     rating: Mapped[str | None]
     hint_used: Mapped[bool]
     # "이 구동사를 써서 말했어요" 체크박스가 있던 때의 기록
     used_target: Mapped[bool | None]
+    # 처음 쓴 답과 그 채점 결과. 채점하지 못했거나 채점이 없던 때의 기록은 비어 있다.
     typed_answer: Mapped[str | None]
+    correct: Mapped[bool | None]
+    corrected: Mapped[str | None]
+    note: Mapped[str | None]
 
 
 class StudyState(Base):
@@ -310,10 +316,14 @@ class StudyState(Base):
         ForeignKey("study_attempts.id", ondelete="SET NULL")
     )
     revealed: Mapped[bool] = mapped_column(server_default=text("false"))
-    # 지금 문제에서 "다시"를 누른 적이 있는지
-    retried: Mapped[bool] = mapped_column(server_default=text("false"))
     # 0 없음, 1 첫 글자, 2 구동사 전체
     hint: Mapped[int] = mapped_column(server_default=text("0"))
     typed_answer: Mapped[str | None]
+    # 지금 답의 채점 결과. 채점하지 못했으면 비어 있다.
+    correct: Mapped[bool | None]
+    corrected: Mapped[str | None]
+    note: Mapped[str | None]
+    # "다시"를 눌렀으면 처음 쓴 답과 결과. 기록에는 이것을 남긴다.
+    first_try: Mapped[dict | None] = mapped_column(JSONB)
     # 전체 랜덤·즐겨찾기에서 같은 세션 안의 재출제를 막는다.
     seen_ids: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))

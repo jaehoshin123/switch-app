@@ -116,7 +116,7 @@ class _TodayCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ProgressHeader(
-            label: '오늘 학습',
+            label: '오늘의 학습',
             value: done,
             max: target,
             semantics: '오늘 할 $target문제 가운데 $done문제',

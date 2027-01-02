@@ -11,7 +11,7 @@ from app import schemas as s
 from app.account import CurrentUser, Db, Now
 from app.models import ContentItem, DailyPlan, Track
 from app.plans import done_by_day, today_plans
-from app.results import first_attempts, mistake
+from app.results import first_attempts
 from app.scheduler import local_day
 from app.study import image_out
 
@@ -69,23 +69,26 @@ def read(
 @router.get("/{track}")
 def read_result(track: Track, db: Db, user: CurrentUser, now: Now) -> s.ResultOut:
     """오늘 이 탭에서 맞고 틀린 문제"""
-    attempts = first_attempts(db, user, track, local_day(user, now))
+    today = local_day(user, now)
+    attempts = first_attempts(db, user, track, today)
     mistakes = []
     for attempt in attempts:
+        if attempt.correct:
+            continue
         card = db.get_one(ContentItem, attempt.content_id)
-        if reason := mistake(attempt, card.answers):
-            mistakes.append(
-                s.MistakeOut(
-                    id=card.id,
-                    prompt=card.prompt,
-                    image=image_out(card),
-                    answers=card.answers,
-                    typed=attempt.typed_answer,
-                    reason=reason,
-                )
+        mistakes.append(
+            s.MistakeOut(
+                id=card.id,
+                prompt=card.prompt,
+                image=image_out(card),
+                answers=card.answers,
+                typed=attempt.typed_answer,
+                corrected=attempt.corrected,
+                note=attempt.note,
             )
+        )
     return s.ResultOut(
-        done=len(attempts),
+        done=done_by_day(db, user, today, today).get((today, track), 0),
         target=today_plans(db, user, now)[track].target,
         correct=len(attempts) - len(mistakes),
         mistakes=mistakes,

@@ -7,15 +7,6 @@ import { Icon } from "./icons";
 import { Offline, Screen, Waiting } from "./Screen";
 import { TRACKS } from "./tracks";
 
-const REASONS = { again: "다시 풀었어요", hint: "힌트를 봤어요", typed: "철자가 달라요" };
-
-const WRONG: Record<Track, string> = {
-  word: "다시를 눌렀거나 철자를 다르게 쓴",
-  sentence: "다시를 누른",
-  exam: "다시를 눌렀거나 힌트를 본",
-  image: "다시를 누른",
-};
-
 /** 한 탭의 오늘 정답률 */
 export function ResultScreen({ track }: { track: Track }) {
   const { result, failed, reload } = useResult(track);
@@ -24,12 +15,13 @@ export function ResultScreen({ track }: { track: Track }) {
   if (!result) return <Waiting title={title} back="/" failed={failed} onRetry={reload} />;
 
   const { done, target, correct, mistakes } = result;
+  const graded = correct + mistakes.length;
   return (
     <Screen title={title} back="/" settings={null}
       action={<Link href={href} className="primary link-button">{done ? "이어서 학습하기" : "학습 시작하기"}</Link>}>
       {failed && <Offline onRetry={reload} />}
       <h2 className="result-title">{title}</h2>
-      <Ring correct={correct} done={done} />
+      <Ring correct={correct} done={graded} />
       <dl className="tally">
         <div><dt>푼 문제</dt><dd>{done} / {target}</dd></div>
         <div><dt>정답</dt><dd>{correct}</dd></div>
@@ -39,7 +31,8 @@ export function ResultScreen({ track }: { track: Track }) {
         <Link href={`/today/${track}/mistakes`} className="secondary link-button">오답 {mistakes.length}개 보기<Icon name="next" /></Link>
       )}
       <p className="note">
-        {WRONG[track]} 문제는 오답이에요. 같은 문제를 여러 번 풀면 오늘 처음 푼 결과로 세요.
+        틀리게 쓰거나 비워 둔 문제는 오답이에요. 같은 문제를 여러 번 풀면 오늘 처음 푼 결과로 세요.
+        {done > graded && ` 채점하지 않은 ${done - graded}문제는 정답률에서 빠져요.`}
       </p>
     </Screen>
   );
@@ -48,12 +41,12 @@ export function ResultScreen({ track }: { track: Track }) {
 function Ring({ correct, done }: { correct: number; done: number }) {
   const percent = done ? Math.round((correct / done) * 100) : 0;
   return (
-    <div className="ring-chart" role="img" aria-label={done ? `정답률 ${percent}퍼센트` : "아직 푼 문제가 없어요"}>
+    <div className="ring-chart" role="img" aria-label={done ? `정답률 ${percent}퍼센트` : "아직 채점한 문제가 없어요"}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
         <circle cx="60" cy="60" r="52" />
         {percent > 0 && <circle className="filled" cx="60" cy="60" r="52" pathLength={100} strokeDasharray={`${percent} 100`} />}
       </svg>
-      <div aria-hidden="true">{done ? <><b>{percent}%</b><span>정답률</span></> : <span>아직 푼 문제가<br />없어요</span>}</div>
+      <div aria-hidden="true">{done ? <><b>{percent}%</b><span>정답률</span></> : <span>아직 채점한<br />문제가 없어요</span>}</div>
     </div>
   );
 }
@@ -74,11 +67,12 @@ export function MistakesScreen({ track }: { track: Track }) {
   );
 }
 
-const Mistake = ({ mistake: { prompt, image, answers, typed, reason } }: { mistake: Result["mistakes"][number] }) => (
+const Mistake = ({ mistake: { prompt, image, answers, typed, corrected, note } }: { mistake: Result["mistakes"][number] }) => (
   <li className="panel">
-    <small>{REASONS[reason]}</small>
     {image ? <img src={image.src} alt={image.alt} /> : <h3>{prompt}</h3>}
     {typed && <p className="wrong" lang="en"><span lang="ko">내 답</span>{typed}</p>}
+    {corrected && <p lang="en"><span lang="ko">고침</span>{corrected}</p>}
     {answers.map((a) => <p key={a} lang="en"><span lang="ko">정답</span>{a}</p>)}
+    {note && <p className="note">{note}</p>}
   </li>
 );

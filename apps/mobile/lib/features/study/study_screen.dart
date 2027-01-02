@@ -41,26 +41,34 @@ class _StudyScreenState extends State<StudyScreen> {
     _store.reload();
   }
 
-  void _reveal() {
+  bool _checking = false;
+
+  Future<void> _reveal() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    _store.reveal();
+    if (_checking) return;
+    setState(() => _checking = true);
+    await _store.reveal();
+    if (mounted) setState(() => _checking = false);
   }
 
-  void _openExam() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (context) => Scaffold(
-        body: SafeArea(
-          child: StudyScreen(
-            stores: widget.stores,
-            track: Track.exam,
-            title: '구동사 시험',
-            exam: true,
-            onHome: () {
-              Navigator.pop(context);
-              widget.onHome();
-            },
-          ),
+  /// 구동사 화면이 뒤에 보이게 시험을 겹쳐 띄운다.
+  void _openExam() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    useRootNavigator: true,
+    backgroundColor: Colors.white,
+    clipBehavior: Clip.antiAlias,
+    builder: (context) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: FractionallySizedBox(
+        heightFactor: .92,
+        child: StudyScreen(
+          stores: widget.stores,
+          track: Track.exam,
+          title: '구동사 시험',
+          exam: true,
+          onHome: widget.onHome,
         ),
       ),
     ),
@@ -83,14 +91,12 @@ class _StudyScreenState extends State<StudyScreen> {
     builder: (context, _) {
       final exam = widget.exam;
       final cards = widget.track == Track.exam && !exam;
-      final onBack = exam ? () => Navigator.pop(context) : null;
-      final backLabel = exam ? '나가기' : null;
+      final onClose = exam ? () => Navigator.pop(context) : null;
       final study = _store.data;
       if (study == null) {
         return AppFrame(
           onHome: widget.onHome,
-          onBack: onBack,
-          backLabel: backLabel,
+          onClose: onClose,
           title: widget.title,
           child: Waiting(failed: _store.failed, onRetry: _store.reload),
         );
@@ -100,12 +106,10 @@ class _StudyScreenState extends State<StudyScreen> {
       final hasPrevious = cards ? study.hasPreviousSense : study.hasPrevious;
       final today = exam ? study.tested : study.today;
       final target = exam ? study.testTotal : study.target;
-      final seen = sense?.learned ?? card?.seen;
       final answered = card?.answer != null;
       return AppFrame(
         onHome: widget.onHome,
-        onBack: onBack,
-        backLabel: backLabel,
+        onClose: onClose,
         title: widget.title,
         settings: exam ? null : (_) => StudySettings(stores: widget.stores, store: _store),
         action: card == null && sense == null && !hasPrevious
@@ -121,8 +125,12 @@ class _StudyScreenState extends State<StudyScreen> {
                     ? '다음'
                     : card == null
                     ? null
+                    : _checking
+                    ? '채점하고 있어요'
                     : '정답 확인',
-                onNext: sense != null
+                onNext: _checking
+                    ? null
+                    : sense != null
                     ? _store.learned
                     : answered
                     ? _store.next
@@ -132,12 +140,7 @@ class _StudyScreenState extends State<StudyScreen> {
           children: [
             if (_store.failed) OfflineNote(onRetry: _store.reload),
             ProgressHeader(
-              label: switch (seen) {
-                _ when exam => widget.title,
-                null => '',
-                true => '복습',
-                false => widget.track.newLabel,
-              },
+              label: exam ? '학습한 구동사로 말해 보기' : '오늘의 ${widget.track.noun}',
               value: today,
               max: target,
               semantics: exam ? '$target문제 중 $today문제 풂' : '오늘 $today문제, 목표 $target문제',
@@ -151,7 +154,7 @@ class _StudyScreenState extends State<StudyScreen> {
                 child: MessageAction(
                   message: today > 0 ? '학습한 구동사 시험을 모두 봤어요.' : '아직 시험 볼 구동사가 없어요.',
                   action: today > 0 ? '결과 보기' : '구동사 학습하기',
-                  onPressed: today > 0 ? _openResult : onBack,
+                  onPressed: today > 0 ? _openResult : onClose,
                 ),
               )
             else if (card == null)
@@ -161,6 +164,7 @@ class _StudyScreenState extends State<StudyScreen> {
                 key: ValueKey((card.id, card.past)),
                 store: _store,
                 card: card,
+                tag: exam ? null : SeenTag(seen: card.seen, noun: widget.track.noun),
                 onSubmit: _reveal,
               ),
             if (cards) _ExamButton(study: study, onExam: _openExam, onResult: _openResult),

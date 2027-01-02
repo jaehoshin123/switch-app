@@ -4,17 +4,17 @@ library;
 typedef Json = Map<String, dynamic>;
 
 enum Track {
-  word('영단어', '새로운 단어'),
-  sentence('문장 한영 전환', '새로운 문장'),
-  exam('구동사', '새로운 구동사'),
-  image('이미지 전환', '새로운 이미지');
+  word('영단어', '단어'),
+  sentence('문장 한영 전환', '문장'),
+  exam('구동사', '구동사'),
+  image('이미지 전환', '이미지');
 
-  const Track(this.label, this.newLabel);
+  const Track(this.label, this.noun);
 
   final String label;
 
-  /// 처음 보는 문제 위에 쓰는 말
-  final String newLabel;
+  /// "오늘의 단어", "새로운 단어"처럼 붙여 쓰는 말
+  final String noun;
 }
 
 const modes = {'auto': '이어서 학습', 'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
@@ -26,6 +26,9 @@ class Answer {
   Answer(Json json)
     : answers = _strings(json['answers']),
       typed = json['typed'] as String?,
+      correct = json['correct'] as bool?,
+      corrected = json['corrected'] as String?,
+      note = json['note'] as String?,
       verb = (json['target'] as Json?)?['verb'] as String?,
       meaning = (json['target'] as Json?)?['meaning'] as String?,
       form = (json['target'] as Json?)?['form'] as String?,
@@ -33,6 +36,13 @@ class Answer {
 
   final List<String> answers;
   final String? typed;
+
+  /// 채점하지 못했으면 null
+  final bool? correct;
+
+  /// 틀린 곳만 고친 영어와 짧은 설명
+  final String? corrected;
+  final String? note;
   final String? verb;
   final String? meaning;
   final String? form;
@@ -209,16 +219,16 @@ class Mistake {
       imageAlt = (json['image'] as Json?)?['alt'] as String?,
       answers = _strings(json['answers']),
       typed = json['typed'] as String?,
-      reason = json['reason'] as String;
+      corrected = json['corrected'] as String?,
+      note = json['note'] as String?;
 
   final String prompt;
   final String? imageSrc;
   final String? imageAlt;
   final List<String> answers;
   final String? typed;
-
-  /// again, hint, typed
-  final String reason;
+  final String? corrected;
+  final String? note;
 }
 
 /// 한 탭의 오늘 결과

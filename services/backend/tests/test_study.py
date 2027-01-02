@@ -8,7 +8,7 @@ import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
-from app import seed
+from app import grader, seed
 from app.db import engine
 from app.models import (
     ContentItem,
@@ -53,7 +53,14 @@ def go_previous(api, track="sentence"):
     return ok(api.post(f"/api/study/{track}/previous"))
 
 
-def answer(api, view, track="sentence", typed="", **extra):
+def right(card_id):
+    return next(c["answers"][0] for c in CARDS if c["id"] == card_id)
+
+
+def answer(api, view, track="sentence", typed=None, **extra):
+    """typed를 주지 않으면 맞게 푼다."""
+    if typed is None:
+        typed = right(view["card"]["id"])
     reveal(api, view, track, typed)
     return go_next(api, view, track, **extra)
 
@@ -263,7 +270,7 @@ def test_today_counts_a_card_once_and_resets_at_local_midnight(api, clock):
 def test_typed_answer_is_recorded(api):
     view = answer(api, read(api), typed="Hello")
     assert view["lastTyped"] is True
-    assert answer(api, view)["lastTyped"] is False
+    assert answer(api, view, typed="")["lastTyped"] is False
     with Session(engine) as db:
         typed = db.scalars(select(StudyAttempt.typed_answer).order_by(StudyAttempt.id)).all()
     assert typed == ["Hello", None]
@@ -397,15 +404,16 @@ def test_retry_goes_back_to_the_same_card(api, clock):
     assert read(api, "word")["today"] == 0
     assert api.post("/api/study/word/next", json=body).status_code == 409
 
-    view = answer(api, first, "word", typed="right")
+    # 다시 풀어 맞혀도 처음 쓴 답으로 기록한다.
+    view = answer(api, first, "word")
     assert view["today"] == 1
     assert view["card"]["id"] != first["card"]["id"]
     assert answer(api, view, "word")["today"] == 2
     with Session(engine) as db:
         attempts = db.scalars(select(StudyAttempt).order_by(StudyAttempt.id)).all()
         assert [(x.rating, x.typed_answer) for x in attempts] == [
-            ("again", "right"),
-            ("good", None),
+            ("again", "wrong"),
+            ("good", right(view["card"]["id"])),
         ]
 
     # 간격이 길던 표현도 내일부터 다시 복습한다.
@@ -573,42 +581,96 @@ def test_home_calendar(api, clock):
     assert api.get("/api/home?month=2027-13").status_code == 422
 
 
-def test_today_result_lists_mistakes(api, clock):
-    def solve(card_id, typed="", again=False, hint=False, track="word"):
-        set_current(track, card_id)
-        view = read(api, track)
-        body = {"cardId": card_id}
-        if hint:
-            ok(api.post(f"/api/study/{track}/hint", json=body))
-        if again:
-            reveal(api, view, track)
-            ok(api.post(f"/api/study/{track}/retry", json=body))
-        answer(api, view, track, typed)
+def result(api, track="word"):
+    return ok(api.get(f"/api/home/{track}"))
 
-    def result(track="word"):
-        return ok(api.get(f"/api/home/{track}"))
+
+def test_today_result_lists_mistakes(api, clock):
+    def solve(card_id, track="word", **kwargs):
+        set_current(track, card_id)
+        answer(api, read(api, track), track, **kwargs)
 
     filters(api, "word", mode="random")
-    assert result() == {"done": 0, "target": 40, "correct": 0, "mistakes": []}
+    assert result(api) == {"done": 0, "target": 40, "correct": 0, "mistakes": []}
     solve("w01", typed="Put  off")
-    solve("w02")
-    solve("w03", typed="wrong")
-    solve("w04", again=True)
+    solve("w02", typed="")
+    solve("w03", typed="")
     # 나중에 맞혀도 그날 처음 푼 결과를 쓴다.
-    solve("w03", typed=next(c["answers"][0] for c in CARDS if c["id"] == "w03"))
-    now = result()
-    assert (now["done"], now["correct"]) == (4, 2)
-    assert [(x["id"], x["typed"], x["reason"]) for x in now["mistakes"]] == [
-        ("w03", "wrong", "typed"),
-        ("w04", None, "again"),
+    solve("w03")
+    now = result(api)
+    assert (now["done"], now["correct"]) == (3, 1)
+    assert [(x["id"], x["typed"], x["note"]) for x in now["mistakes"]] == [
+        ("w02", None, grader.BLANK),
+        ("w03", None, grader.BLANK),
     ]
+    # 채점이 없던 때의 기록은 정답률에 넣지 않는다.
+    with engine.begin() as c:
+        c.execute(text("UPDATE study_attempts SET correct = NULL WHERE content_id = 'w01'"))
+    assert (result(api)["done"], result(api)["correct"]) == (3, 0)
 
-    # 문장은 정답과 달라도 틀렸다고 하지 않는다.
-    solve("s01", typed="Something else.", track="sentence")
-    assert result("sentence")["correct"] == 1
-    api.put("/api/senses/get-over-1/learned")
-    read(api, "exam")
-    solve("e13", hint=True, track="exam")
-    assert [x["reason"] for x in result("exam")["mistakes"]] == ["hint"]
+    read(api, "image")
+    solve("i01", track="image", typed="")
+    assert [x["id"] for x in result(api, "image")["mistakes"]] == ["i01"]
     clock.forward(days=1)
-    assert result()["done"] == 0
+    assert result(api)["done"] == 0
+
+
+def test_ai_grades_only_what_differs_from_the_answers(api, monkeypatch):
+    asked = []
+
+    def ask(question):
+        learner = question["learner"]
+        asked.append((question["kind"], learner))
+        return grader.Verdict(
+            correct=learner == "Another way.", corrected="I am on time.", note="in → on"
+        )
+
+    monkeypatch.setattr(grader, "ask_ai", ask)
+    first = read(api)
+    shown = reveal(api, first, typed="I am in time.")["card"]["answer"]
+    assert (shown["correct"], shown["corrected"], shown["note"]) == (
+        False,
+        "I am on time.",
+        "in → on",
+    )
+    # 틀린 것은 내일 다시 복습한다.
+    view = go_next(api, first)
+    assert result(api, "sentence")["mistakes"][0]["corrected"] == "I am on time."
+    assert expression(group_of(first)).stage == 1
+
+    shown = reveal(api, view, typed="Another way.")["card"]["answer"]
+    assert (shown["correct"], shown["corrected"]) == (True, None)
+    view = go_next(api, view)
+    assert asked == [("sentence", "I am in time."), ("sentence", "Another way.")]
+    view = answer(api, view)
+    assert reveal(api, view)["card"]["answer"]["correct"] is False
+    assert len(asked) == 2
+
+
+def test_answer_that_cannot_be_graded_is_left_out(api, monkeypatch):
+    first = read(api, "image")
+    body = {"cardId": first["card"]["id"]}
+    shown = reveal(api, first, "image", typed="Something else.")["card"]["answer"]
+    assert shown["correct"] is None
+    # 다시 써서 채점되면 그 결과를 쓴다.
+    ok(api.post("/api/study/image/retry", json=body))
+    view = answer(api, first, "image")
+    assert result(api, "image")["correct"] == 1
+
+    answer(api, view, "image", typed="Something else.")
+    now = result(api, "image")
+    assert (now["done"], now["correct"], now["mistakes"]) == (2, 1, [])
+    # 맞았는지 모르니 내일 다시 낸다.
+    assert expression(group_of(view)).stage == 1
+
+
+def test_ai_gets_what_it_needs_for_each_track(api, monkeypatch):
+    asked = []
+    monkeypatch.setattr(grader, "ask_ai", asked.append)
+    api.put("/api/senses/pick-up-1/learned")
+    for track in ("word", "exam", "image"):
+        reveal(api, read(api, track), track, typed="my answer")
+    word, exam, image = asked
+    assert set(word) == {"kind", "korean", "accepted", "learner"}
+    assert exam["phrasal_verb"].startswith("pick up: ")
+    assert image["scene"]

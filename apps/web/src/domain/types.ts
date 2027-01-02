@@ -17,6 +17,11 @@ export interface Card {
   answer: {
     answers: string[];
     typed: string | null;
+    /** 채점하지 못했으면 null */
+    correct: boolean | null;
+    /** 틀린 곳만 고친 영어와 짧은 설명 */
+    corrected: string | null;
+    note: string | null;
     target: { verb: string; meaning: string; form: string | null; used: boolean[] } | null;
   } | null;
   /** 이전 버튼으로 다시 보는 지난 문제 */
@@ -96,7 +101,8 @@ export interface Result {
     image: Card["image"];
     answers: string[];
     typed: string | null;
-    reason: "again" | "hint" | "typed";
+    corrected: string | null;
+    note: string | null;
   }[];
 }
 

@@ -16,9 +16,4 @@ void main() {
     expect(same('I forgot my wallet.', 'wallet my'), hasLength(1));
     expect(same('I forgot my wallet.', '...'), isEmpty);
   });
-
-  test('영단어는 정답 중 하나와 같으면 맞은 것으로 본다', () {
-    expect(sameAsAny(['postpone', 'put off'], ' Put  off '), isTrue);
-    expect(sameAsAny(['postpone', 'put off'], 'postpon'), isFalse);
-  });
 }
