@@ -17,7 +17,7 @@ export interface Card {
   answer: {
     answers: string[];
     typed: string | null;
-    target: { verb: string; meaning: string; form: string | null } | null;
+    target: { verb: string; meaning: string; form: string | null; used: boolean[] } | null;
   } | null;
   /** 이전 버튼으로 다시 보는 지난 문제 */
   past: boolean;

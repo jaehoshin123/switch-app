@@ -20,11 +20,11 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
   const work = workFor(ui, track, card?.id ?? "");
 
   const reveal = () => card && !card.answer && api.reveal(card.id, work.draft);
-  const next = () => (sense ? api.learned(sense.id) : card?.answer && api.next(card.id, work.usedTarget));
+  const next = () => (sense ? api.learned(sense.id) : card?.answer && api.next(card.id));
   const again = () => {
     if (!card?.answer || card.past) return;
     // 답을 처음부터 다시 쓰게 입력 칸을 비운다.
-    patchWork(track, card.id, { draft: "", usedTarget: false });
+    patchWork(track, card.id, { draft: "" });
     void api.retry(card.id);
   };
   const previous = () => study?.hasPrevious && api.previous();
@@ -76,8 +76,6 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
       ) : card ? (
         <StudyCard key={card.id} card={card} word={track === "word"}
           favorite={<Favorite on={card.favorite} onToggle={() => api.setFavorite(card.id, !card.favorite)} />}
-          usedTarget={work.usedTarget}
-          onUsedTarget={(usedTarget) => patchWork(track, card.id, { usedTarget })}
           onHint={() => api.hint(card.id)}
           input={(track === "sentence" || track === "word") && (
             <textarea
@@ -102,13 +100,11 @@ export function StudyScreen({ track, title }: { track: Track; title: string }) {
   );
 }
 
-function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHint }: {
+function StudyCard({ card, word, favorite, input, onHint }: {
   card: Card;
   word: boolean;
   favorite: ReactNode;
   input: ReactNode;
-  usedTarget: boolean;
-  onUsedTarget: (on: boolean) => void;
   onHint: () => void;
 }) {
   const { answer } = card;
@@ -120,12 +116,6 @@ function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHi
             <b lang="en">{answer.target.verb}</b> {answer.target.meaning}
             <small>{answer.target.form}</small>
           </div>
-          {!card.past && (
-            <label className="check">
-              <input type="checkbox" checked={usedTarget} onChange={(e) => onUsedTarget(e.target.checked)} />
-              이 구동사를 써서 말했어요
-            </label>
-          )}
         </>
       )}
       {answer.typed && (
@@ -136,18 +126,21 @@ function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHi
         </>
       )}
       <ul>
-        {answer.answers.map((a) => (
-          <li key={a} lang="en">
-            {answer.typed
-              ? matchWords(a, answer.typed).map((w, i) => <Fragment key={i}>{i > 0 && " "}{w.same ? <mark>{w.word}</mark> : w.word}</Fragment>)
-              : a}
+        {answer.answers.map((a, n) => (
+          <li key={a}>
+            {answer.target && <h2>{answer.target.used[n] ? "구동사를 활용한 문장" : "구동사를 쓰지 않은 문장"}</h2>}
+            <p className="answer" lang="en">
+              {answer.typed
+                ? matchWords(a, answer.typed).map((w, i) => <Fragment key={i}>{i > 0 && " "}{w.same ? <mark>{w.word}</mark> : w.word}</Fragment>)
+                : a}
+            </p>
           </li>
         ))}
       </ul>
       {answer.typed && (word
         ? <p className="note">{sameAsAny(answer.answers, answer.typed) ? "정답과 같아요." : "정답과 달라요. 철자를 비교해 보세요."}</p>
         : <p className="note"><mark>색칠한 단어</mark>는 내 답에도 있어요.</p>)}
-      <p className="note">{word ? "비슷한 뜻의 다른 단어도 있을 수 있어요." : card.image ? "이 밖에도 여러 가지로 표현할 수 있어요." : "뜻이 통하면 다른 표현도 좋아요."}</p>
+      {card.image && <p className="note">이 밖에도 여러 가지로 표현할 수 있어요.</p>}
     </section>
   );
 

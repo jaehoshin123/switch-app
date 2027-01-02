@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from app.phrasal import uses
 from app.seed import exact_hash
 
 BACKEND = Path(__file__).parent.parent
@@ -51,6 +52,23 @@ def test_phrasal_verbs_have_examples_and_questions():
         assert sense["meaning"] and sense["usage"] and len(sense["examples"]) >= 2, sense["id"]
         for example in sense["examples"]:
             assert HANGUL.search(example["ko"]) and not HANGUL.search(example["en"]), sense["id"]
+
+
+def test_first_answer_and_examples_use_the_verb():
+    verbs = {x["id"]: x["verb"] for x in SENSES}
+    for card in CARDS:
+        if card["track"] == "exam":
+            assert uses(verbs[card["sense"]], card["answers"][0]), card["id"]
+    for sense in SENSES:
+        for example in sense["examples"]:
+            assert uses(sense["verb"], example["en"]), example["en"]
+
+
+def test_finding_a_phrasal_verb():
+    assert uses("pick up", "She picked me up at the station.")
+    assert uses("cut down on", "I'm cutting down on coffee.")
+    assert not uses("pick up", "Could you come get me at the airport?")
+    assert not uses("put off", "Put it on. The light is off.")
 
 
 def test_images_exist_and_are_described():

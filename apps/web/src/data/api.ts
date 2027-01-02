@@ -102,7 +102,7 @@ export function useStudy(track: Track) {
     hint: (cardId: string) => send("POST", "hint", { cardId }),
     reveal: (cardId: string, typed: string) => send("POST", "reveal", { cardId, typed }),
     previous: () => send("POST", "previous"),
-    next: (cardId: string, usedTarget: boolean) => send("POST", "next", { cardId, usedTarget }),
+    next: (cardId: string) => send("POST", "next", { cardId }),
     /** 정답을 보기 전으로 돌아간다. */
     retry: (cardId: string) => send("POST", "retry", { cardId }),
     /** 구동사 카드를 다음으로 넘긴다. */

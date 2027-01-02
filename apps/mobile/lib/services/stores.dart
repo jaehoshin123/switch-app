@@ -55,7 +55,6 @@ class StudyStore extends Resource<Study> {
 
   final Track track;
   final draft = TextEditingController();
-  bool usedTarget = false;
 
   /// 쓰던 내용이 어느 문제의 것인지. 지난 문제를 보고 와도 지우지 않는다.
   String? _draftFor;
@@ -69,7 +68,6 @@ class StudyStore extends Resource<Study> {
     if (!(card?.past ?? false) && card?.id != _draftFor) {
       _draftFor = card?.id;
       draft.clear();
-      usedTarget = false;
     }
     super.accept(value);
   }
@@ -81,12 +79,11 @@ class StudyStore extends Resource<Study> {
   Future<void> hint() => _post('hint', {'cardId': data!.card!.id});
   Future<void> restart() => _post('restart');
   Future<void> previous() => _post('previous');
-  Future<void> next() => _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget});
+  Future<void> next() => _post('next', {'cardId': data!.card!.id});
 
   /// 정답을 보기 전으로 돌아가 처음부터 다시 쓴다.
   Future<void> retry() {
     draft.clear();
-    usedTarget = false;
     return _post('retry', {'cardId': data!.card!.id});
   }
 
@@ -105,11 +102,6 @@ class StudyStore extends Resource<Study> {
           : api.send('PUT', '/favorites/senses/${sense.id}', {'on': !sense.favorite}));
       return fetch();
     });
-  }
-
-  void setUsedTarget(bool value) {
-    usedTarget = value;
-    notifyListeners();
   }
 }
 

@@ -50,9 +50,19 @@ class FakeBackend {
             'learnedVerbs': track == 'exam' ? ['verb 1'] : <String>[],
             'answer': revealed || past
                 ? {
-                    'answers': ['I forgot my wallet.'],
+                    'answers': [
+                      'I forgot my wallet.',
+                      if (track == 'exam') 'My wallet is at home.',
+                    ],
                     'typed': typed,
-                    'target': null,
+                    'target': track == 'exam'
+                        ? {
+                            'verb': 'verb 1',
+                            'meaning': '뜻',
+                            'form': null,
+                            'used': [true, false],
+                          }
+                        : null,
                   }
                 : null,
           },
@@ -275,6 +285,10 @@ void main() {
     expect(backend.learned, {'s1', 's2', 's3'});
     expect(find.text('새 문제'), findsOneWidget);
     expect(find.text('다시'), findsNothing);
+    await tester.tap(find.text('정답 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('구동사를 활용한 문장'), findsOneWidget);
+    expect(find.text('구동사를 쓰지 않은 문장'), findsOneWidget);
   });
 
   testWidgets('다시를 누르면 같은 문제를 빈 입력 칸부터 다시 푼다', (tester) async {

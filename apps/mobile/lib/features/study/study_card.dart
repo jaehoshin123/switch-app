@@ -19,7 +19,7 @@ class StudyCardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final answer = card.answer;
     final favorite = FavoriteButton(on: card.favorite, onPressed: store.toggleFavorite);
-    final answers = answer == null ? null : _Answers(store: store, answer: answer, past: card.past);
+    final answers = answer == null ? null : _Answers(store: store, answer: answer);
 
     if (card.imageSrc != null) {
       return Column(
@@ -166,11 +166,10 @@ class _Hints extends StatelessWidget {
 }
 
 class _Answers extends StatelessWidget {
-  const _Answers({required this.store, required this.answer, required this.past});
+  const _Answers({required this.store, required this.answer});
 
   final StudyStore store;
   final Answer answer;
-  final bool past;
 
   static const _heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
   static const _mark = TextStyle(backgroundColor: AppColors.accentSoft);
@@ -202,14 +201,7 @@ class _Answers extends StatelessWidget {
               style: const TextStyle(fontSize: 17),
             ),
             if (answer.form != null) KoText(answer.form!, style: noteStyle),
-            if (!past)
-              CheckboxListTile(
-                value: store.usedTarget,
-                onChanged: (value) => store.setUsedTarget(value ?? false),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                title: const Text('이 구동사를 써서 말했어요', style: TextStyle(fontSize: 17)),
-              ),
+            const SizedBox(height: 14),
           ],
           if (typed != null) ...[
             const Text('내 답', style: _heading),
@@ -226,7 +218,13 @@ class _Answers extends StatelessWidget {
             const Text('정답', style: _heading),
             const SizedBox(height: 6),
           ],
-          for (final text in answer.answers) _AnswerLine(text: text, typed: typed),
+          for (final (i, text) in answer.answers.indexed) ...[
+            if (answer.used case final used?) ...[
+              Text(used[i] ? '구동사를 활용한 문장' : '구동사를 쓰지 않은 문장', style: _heading),
+              const SizedBox(height: 6),
+            ],
+            _AnswerLine(text: text, typed: typed),
+          ],
           if (typed != null)
             word
                 ? KoText(
@@ -242,11 +240,7 @@ class _Answers extends StatelessWidget {
                     ),
                     style: noteStyle,
                   ),
-          KoText(switch (store.track) {
-            Track.word => '비슷한 뜻의 다른 단어도 있을 수 있어요.',
-            Track.image => '이 밖에도 여러 가지로 표현할 수 있어요.',
-            _ => '뜻이 통하면 다른 표현도 좋아요.',
-          }, style: noteStyle),
+          if (store.track == Track.image) const KoText('이 밖에도 여러 가지로 표현할 수 있어요.', style: noteStyle),
         ],
       ),
     );

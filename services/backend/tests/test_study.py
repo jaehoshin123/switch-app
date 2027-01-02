@@ -290,7 +290,7 @@ def test_senses_are_learned_separately(api, clock):
 
 
 def test_hint_steps_and_sense_mastery(api):
-    def run(hints, used):
+    def run(hints, again=False):
         api.delete("/api/progress")
         api.put("/api/senses/get-over-1/learned")
         filters(api, "exam", scope="all")
@@ -300,13 +300,24 @@ def test_hint_steps_and_sense_mastery(api):
         for _ in range(hints):
             view = ok(api.post("/api/study/exam/hint", json={"cardId": "e13"}))
             shown.append(view["card"]["hint"])
-        answer(api, view, track="exam", usedTarget=used)
+        if again:
+            reveal(api, view, "exam")
+            ok(api.post("/api/study/exam/retry", json={"cardId": "e13"}))
+        answer(api, view, track="exam")
         with Session(engine) as db:
             return shown, db.scalars(select(SenseProgress)).one().mastery
 
-    assert run(0, True) == ([], 1)
-    assert run(0, False) == ([], 0)
-    assert run(3, True) == (["g…", "get over", "get over"], 0)
+    assert run(0) == ([], 1)
+    assert run(0, again=True) == ([], 0)
+    assert run(3) == (["g…", "get over", "get over"], 0)
+
+
+def test_answers_tell_which_sentences_use_the_verb(api):
+    api.put("/api/senses/put-off-1/learned")
+    filters(api, "exam", scope="all")
+    set_current("exam", "e01")
+    target = reveal(api, read(api, "exam"), "exam")["card"]["answer"]["target"]
+    assert target["used"] == [True, False]
 
 
 def test_reset_clears_everything(api):

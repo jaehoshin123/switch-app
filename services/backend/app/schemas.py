@@ -20,6 +20,8 @@ class TargetOut(Api):
     verb: str
     meaning: str
     form: str | None
+    # answers의 문장마다 이 구동사를 썼는지
+    used: list[bool]
 
 
 class AnswerOut(Api):
@@ -117,10 +119,6 @@ class CardIn(Api):
 
 class RevealIn(CardIn):
     typed: Annotated[str, Field(max_length=300)] = ""
-
-
-class NextIn(CardIn):
-    used_target: bool = False
 
 
 class SenseIn(Api):

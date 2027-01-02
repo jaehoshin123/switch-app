@@ -7,7 +7,6 @@ import type { LearnFilter, Track } from "@/domain/types";
 interface Work {
   cardId: string;
   draft: string;
-  usedTarget: boolean;
 }
 
 interface UiState {
@@ -53,7 +52,7 @@ const subscribe = (listener: () => void) => {
 export const useUi = () => useSyncExternalStore(subscribe, snapshot, () => null);
 
 export const workFor = (ui: UiState | null, track: Track, cardId: string): Work =>
-  ui?.work[track]?.cardId === cardId ? ui.work[track] : { cardId, draft: "", usedTarget: false };
+  ui?.work[track]?.cardId === cardId ? ui.work[track] : { cardId, draft: "" };
 
 export const patchWork = (track: Track, cardId: string, patch: Partial<Work>) =>
   updateUi((s) => ({ ...s, work: { ...s.work, [track]: { ...workFor(s, track, cardId), ...patch } } }));

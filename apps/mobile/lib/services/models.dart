@@ -17,13 +17,17 @@ class Answer {
       typed = json['typed'] as String?,
       verb = (json['target'] as Json?)?['verb'] as String?,
       meaning = (json['target'] as Json?)?['meaning'] as String?,
-      form = (json['target'] as Json?)?['form'] as String?;
+      form = (json['target'] as Json?)?['form'] as String?,
+      used = ((json['target'] as Json?)?['used'] as List?)?.cast<bool>();
 
   final List<String> answers;
   final String? typed;
   final String? verb;
   final String? meaning;
   final String? form;
+
+  /// 정답 문장마다 목표 구동사를 썼는지. 구동사 문제가 아니면 null
+  final List<bool>? used;
 }
 
 class StudyCard {

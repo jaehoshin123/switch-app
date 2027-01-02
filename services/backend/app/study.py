@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import phrasal
 from app import schemas as s
 from app.account import CurrentUser, Db, Now
 from app.library import mark_learned, sense_out
@@ -113,11 +114,15 @@ def card_out(
     verb = card.sense.verb.lemma if card.sense else None
     answer = None
     if past or state.revealed:
+        answers = [card.answer, *(a.answer for a in card.alternatives)]
         target = card.sense and s.TargetOut(
-            verb=verb, meaning=card.sense.meaning, form=card.usage_form
+            verb=verb,
+            meaning=card.sense.meaning,
+            form=card.usage_form,
+            used=[phrasal.uses(verb, x) for x in answers],
         )
         answer = s.AnswerOut(
-            answers=[card.answer, *(a.answer for a in card.alternatives)],
+            answers=answers,
             typed=(past or state).typed_answer,
             target=target,
         )
@@ -276,7 +281,7 @@ def previous(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
 
 
 @router.post("/{track}/next")
-def next_card(body: s.NextIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
+def next_card(body: s.CardIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
     """지난 문제를 보고 있으면 한 칸 앞으로 가고, 아니면 푼 것으로 기록하고 새 문제를 낸다."""
     if state.past_id is not None:
         if db.get_one(StudyAttempt, state.past_id).content_id != body.card_id:
@@ -315,12 +320,11 @@ def next_card(body: s.NextIn, db: Db, user: CurrentUser, state: State, now: Now)
             answered_at=now,
             rating=Rating.again if state.retried else Rating.good,
             hint_used=state.hint > 0,
-            used_target=body.used_target if card.sense_id else None,
             typed_answer=state.typed_answer,
         )
     )
-    # 문제 숙련도와 별개로, 목표 구동사를 힌트 없이 썼을 때만 의미 숙련도를 올린다.
-    if card.sense_id and body.used_target and not state.retried and state.hint == 0:
+    # 문제 숙련도와 별개로, 힌트 없이 한 번에 넘겼을 때만 의미 숙련도를 올린다.
+    if card.sense_id and not state.retried and state.hint == 0:
         db.execute(
             insert(SenseProgress)
             .values(user_id=user.id, sense_id=card.sense_id, mastery=1)

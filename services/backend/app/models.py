@@ -275,6 +275,7 @@ class StudyAttempt(Base):
     # again은 "다시"를 누른 뒤 넘긴 것, good은 한 번에 넘긴 것. 옛 기록은 비어 있다.
     rating: Mapped[str | None]
     hint_used: Mapped[bool]
+    # "이 구동사를 써서 말했어요" 체크박스가 있던 때의 기록
     used_target: Mapped[bool | None]
     typed_answer: Mapped[str | None]
 
