@@ -14,8 +14,10 @@ class Settings(BaseSettings):
     mail_from: str = "Switch <no-reply@switch.localhost>"
 
     # 비어 있으면 정답과 똑같은지만 본다.
-    anthropic_api_key: str = ""
-    grader_model: str = "claude-haiku-5-5"
+    llm_api_key: str = ""
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    # 앞 모델의 무료 한도를 다 썼거나 붐비면 다음 모델을 쓴다.
+    llm_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite"
 
 
 settings = Settings()

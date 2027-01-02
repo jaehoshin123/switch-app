@@ -5,8 +5,9 @@ x-backend: &backend
   image: switch-app-backend
   environment:
     DATABASE_URL: postgresql+psycopg://switch:${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 넣으세요}@database:5432/switch
-    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    GRADER_MODEL: ${GRADER_MODEL:-claude-haiku-5-5}
+    LLM_API_KEY: ${LLM_API_KEY:-${GEMINI_API_KEY:-}}
+    LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+    LLM_MODELS: ${LLM_MODELS:-gemini-3.5-flash-lite,gemini-3.1-flash-lite}
     SMTP_HOST: ${SMTP_HOST:-mailbox}
     SMTP_PORT: ${SMTP_PORT:-1025}
     SMTP_USER: ${SMTP_USER:-}

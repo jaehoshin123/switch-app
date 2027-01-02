@@ -24,7 +24,11 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 
 ### AI 채점 켜기
 
-`.env`에 `ANTHROPIC_API_KEY=`로 Claude API 키를 넣고 `docker compose up -d --wait`를 다시 실행한다. 키는 [Claude Console](https://platform.claude.com/)에서 직접 만들고, 코드나 채팅에 적지 않는다. 키가 없어도 앱은 돌아가지만 정답과 다르게 쓴 문장은 채점하지 못한다. 모델은 `GRADER_MODEL`로 바꾼다.
+[Google AI Studio](https://aistudio.google.com/apikey)에서 무료 API 키를 만들어 `.env`의 `GEMINI_API_KEY=` 뒤에 붙여 넣고 `docker compose up -d --wait`를 다시 실행한다. 키는 코드나 채팅에 적지 않는다. 키가 없어도 앱은 돌아가지만 정답과 다르게 쓴 문장은 채점하지 못한다.
+
+기본 모델은 `gemini-3.5-flash-lite`이고, 무료 한도를 다 썼거나 붐비면 `gemini-3.1-flash-lite`에 묻는다. 무료 등급에서는 보낸 문제와 답을 Google이 제품 개선에 쓰고 사람이 읽을 수도 있으니 답에 개인정보를 쓰지 않는다. 만 18세 이상만 쓸 수 있고, 유럽 사용자에게 공개하려면 유료 등급이어야 한다(2027-01-02 확인).
+
+OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_API_KEY`로 바꿔 쓴다.
 
 ### 멈추기와 DB
 
@@ -43,7 +47,7 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 |---|---|
 | `services/backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
 | `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 이전/다음, 필터 |
-| `services/backend/app/grader.py` | 답 채점. AI 호출은 `ask_ai` 함수 하나에만 있다 |
+| `services/backend/app/grader.py` | 답 채점. AI 호출은 `ask_ai` 함수 하나에만 있다. 주소와 모델은 `.env`에서 바꾼다 |
 | `services/backend/app/plans.py` | 하루 학습량과 못 한 양 넘기기 |
 | `services/backend/app/home.py` | 홈 화면의 오늘 현황과 달력 |
 | `services/backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
@@ -113,7 +117,7 @@ flutter run
 
 ## 꼭 할 일
 
-- [ ] **AI 채점을 오픈소스 LLM으로 옮기기** (비용 때문에 정한 일). `services/backend/app/grader.py`의 `ask_ai`만 바꾸면 된다. 옮기기 전에 같은 답들을 두 모델로 채점해 판정이 얼마나 같은지 비교한다.
+- [ ] **AI 채점을 오픈소스 LLM으로 옮기기** (비용 때문에 정한 일, 지금은 Gemini 무료 등급). `.env`의 `LLM_*`만 바꾸면 된다. 옮기기 전에 같은 답들을 두 모델로 채점해 판정이 얼마나 같은지 비교한다.
 
 ## 아직 없는 것
 
