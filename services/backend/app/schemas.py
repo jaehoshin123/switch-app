@@ -1,10 +1,10 @@
-from datetime import datetime
-from typing import Annotated
+from datetime import date, datetime
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
-from app.models import Mode, Scope
+from app.models import Mode, Scope, Track
 
 
 class Api(BaseModel):
@@ -43,6 +43,8 @@ class CardOut(Api):
     answer: AnswerOut | None
     # 이전 버튼으로 다시 보는 지난 문제
     past: bool
+    # 기본 모드에서 이 문제가 나온 까닭. early는 때가 되기 전에 미리 하는 복습이다.
+    kind: Literal["new", "review", "early"] | None
 
 
 class FiltersOut(Api):
@@ -56,11 +58,33 @@ class FiltersOut(Api):
     review_ratio: int
 
 
+class ExampleOut(Api):
+    en: str
+    ko: str
+
+
+class SenseOut(Api):
+    id: str
+    verb: str
+    meaning: str
+    usage: str
+    separable: bool
+    examples: list[ExampleOut]
+    learned: bool
+    favorite: bool
+
+
 class StudyOut(Api):
     card: CardOut | None
+    # 구동사 탭에서 문제 대신 보여 줄 구동사 카드
+    sense: SenseOut | None
     has_previous: bool
     filters: FiltersOut
     today: int
+    # 오늘 할 양. 그중 복습할 것과 전날에서 넘어온 새 문제
+    target: int
+    reviews: int
+    carried: int
     fresh_count: int
     due_count: int
     total: int
@@ -75,7 +99,7 @@ class FiltersIn(Api):
     """보낸 항목만 바꾼다. topic, difficulty, pattern의 null은 전체를 뜻한다."""
 
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, extra="forbid")
-    mode: Mode = Mode.new
+    mode: Mode = Mode.auto
     scope: Scope = Scope.learned
     topic: str | None = None
     difficulty: Annotated[int, Field(ge=1, le=3)] | None = None
@@ -97,26 +121,40 @@ class RevealIn(CardIn):
 
 class NextIn(CardIn):
     used_target: bool = False
+    # 못 말했으면 true. 약 10분 뒤에 다시 낸다.
+    again: bool = False
+
+
+class SenseIn(Api):
+    sense_id: str
 
 
 class FavoriteIn(Api):
     on: bool
 
 
-class ExampleOut(Api):
-    en: str
-    ko: str
+class TodayOut(Api):
+    track: Track
+    done: int
+    target: int
+    reviews: int
+    carried: int
 
 
-class SenseOut(Api):
-    id: str
-    verb: str
-    meaning: str
-    usage: str
-    separable: bool
-    examples: list[ExampleOut]
-    learned: bool
-    favorite: bool
+class DayOut(Api):
+    date: date
+    # 그날 푼 문제 수
+    solved: int
+    # 그날 할 양 가운데 한 것과 전체. 계획이 없던 날은 target이 0이다.
+    done: int
+    target: int
+
+
+class HomeOut(Api):
+    day: date
+    today: list[TodayOut]
+    # 요청한 달에서 기록이나 계획이 있는 날만
+    days: list[DayOut]
 
 
 Username = Annotated[

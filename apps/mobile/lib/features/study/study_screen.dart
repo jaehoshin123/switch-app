@@ -3,23 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/widgets.dart';
 import '../../services/models.dart';
 import '../../services/stores.dart';
+import '../phrasal_verbs/sense_card.dart';
 import 'study_card.dart';
 import 'study_settings.dart';
 
-/// 영단어, 문장, 이미지, 활용 시험이 함께 쓰는 문제 풀이 화면
+/// 영단어, 문장, 이미지, 구동사가 함께 쓰는 문제 풀이 화면
 class StudyScreen extends StatefulWidget {
-  const StudyScreen({
-    super.key,
-    required this.stores,
-    required this.track,
-    required this.title,
-    this.onExit,
-  });
+  const StudyScreen({super.key, required this.stores, required this.track, required this.title});
 
   final Stores stores;
   final Track track;
   final String title;
-  final VoidCallback? onExit;
 
   @override
   State<StudyScreen> createState() => _StudyScreenState();
@@ -47,37 +41,48 @@ class _StudyScreenState extends State<StudyScreen> {
       if (study == null) {
         return AppFrame(
           title: widget.title,
-          onExit: widget.onExit,
           child: Waiting(failed: _store.failed, onRetry: _store.reload),
         );
       }
       final exam = widget.track == Track.exam;
       final filters = study.filters;
-      final left = (filters.scope == 'review' ? 0 : study.freshCount) + study.dueCount;
-      final goal = exam ? study.today + left : filters.goal;
-      final card = study.card;
+      final Study(:card, :sense, :today, :target) = study;
+      final kind = sense != null
+          ? '새 구동사'
+          : kinds[card?.kind] ?? (exam ? scopes[filters.scope]! : modes[filters.mode]!);
+      final answered = card?.answer != null;
       return AppFrame(
         title: widget.title,
-        onExit: widget.onExit,
         settings: (_) => StudySettings(stores: widget.stores, store: _store),
-        action: card == null && !study.hasPrevious
+        action: card == null && sense == null && !study.hasPrevious
             ? null
             : StepButtons(
                 onPrevious: study.hasPrevious ? _store.previous : null,
-                next: card == null ? null : (card.answer == null ? '정답 확인' : '다음'),
-                onNext: card?.answer == null ? _reveal : _store.next,
+                onAgain: answered && !card!.past ? () => _store.next(again: true) : null,
+                next: sense != null || answered
+                    ? '다음'
+                    : card == null
+                    ? null
+                    : '정답 확인',
+                onNext: sense != null
+                    ? _store.learned
+                    : answered
+                    ? _store.next
+                    : _reveal,
               ),
         child: Column(
           children: [
             if (_store.failed) OfflineNote(onRetry: _store.reload),
             ProgressHeader(
-              label: exam ? scopes[filters.scope]! : modes[filters.mode]!,
-              value: study.today,
-              max: goal,
-              semantics: '오늘 ${study.today}문제, 전체 $goal문제',
+              label: today >= target ? '오늘 목표 완료 · $kind' : kind,
+              value: today,
+              max: target,
+              semantics: '오늘 $today문제, 목표 $target문제',
             ),
-            if (card == null)
-              _Empty(store: _store, study: study, onExit: widget.onExit)
+            if (sense != null)
+              SenseCard(sense: sense, onFavorite: _store.toggleFavorite)
+            else if (card == null)
+              _Empty(store: _store, study: study)
             else
               StudyCardView(
                 key: ValueKey((card.id, card.past)),
@@ -93,11 +98,10 @@ class _StudyScreenState extends State<StudyScreen> {
 }
 
 class _Empty extends StatelessWidget {
-  const _Empty({required this.store, required this.study, this.onExit});
+  const _Empty({required this.store, required this.study});
 
   final StudyStore store;
   final Study study;
-  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) {
@@ -105,8 +109,9 @@ class _Empty extends StatelessWidget {
     final Filters(:mode, :scope) = study.filters;
     final repeatable = exam ? scope == 'favorite' : mode == 'random';
     final reviewing = exam ? scope == 'review' : mode == 'review';
-    final message = exam && scope == 'learned'
-        ? '지금 볼 시험 문제가 없어요. 구동사를 더 학습하거나 복습할 때가 되면 다시 나와요.'
+    final guided = exam ? scope == 'learned' : mode == 'auto';
+    final message = guided
+        ? '조건에 맞는 문제가 없어요. 필터를 바꿔 보세요.'
         : reviewing
         ? '지금 복습할 문제가 없어요.'
         : repeatable
@@ -114,13 +119,9 @@ class _Empty extends StatelessWidget {
         : '이 조건에서 풀 수 있는 새 문제를 모두 마쳤어요.';
     final (String, VoidCallback?)? action = repeatable && study.seenCount > 0
         ? ('처음부터 다시 풀기', store.restart)
-        : exam
-        ? (scope == 'learned'
-              ? ('학습으로 돌아가기', onExit)
-              : ('학습한 구동사로 풀기', () => store.setFilters({'scope': 'learned'})))
-        : mode != 'random'
-        ? ('전체 랜덤으로 풀기', () => store.setFilters({'mode': 'random'}))
-        : null;
+        : guided
+        ? null
+        : ('이어서 학습하기', () => store.setFilters(exam ? {'scope': 'learned'} : {'mode': 'auto'}));
     return CardBox(
       minHeight: promptCardHeight(context),
       alignment: Alignment.center,

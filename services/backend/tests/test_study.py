@@ -1,6 +1,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select, text
@@ -8,7 +9,14 @@ from sqlalchemy.orm import Session
 
 from app import seed
 from app.db import engine
-from app.models import ContentItem, ContentProgress, SenseProgress, StudyAttempt
+from app.models import (
+    ContentItem,
+    ContentProgress,
+    ExpressionProgress,
+    SenseProgress,
+    StudyAttempt,
+    User,
+)
 from app.scheduler import schedule
 
 CARDS = json.loads((seed.SEEDS / "cards.json").read_text(encoding="utf-8"))
@@ -56,7 +64,7 @@ def set_current(track, card_id):
 
 
 def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
-    view, seen = read(api), []
+    view, seen = filters(api, mode="new"), []
     while view["card"]:
         seen.append(view["card"]["id"])
         view = answer(api, view)
@@ -65,7 +73,8 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
     view = read(api)
     assert view["card"] is None
     assert view["freshCount"] == 0
-    assert view["dueCount"] == len(seen)
+    # 복습은 표현마다 한 번이다.
+    assert view["dueCount"] == len({c["group"] for c in CARDS if c["track"] == "sentence"})
 
 
 @pytest.mark.parametrize("track", ["word", "sentence", "exam", "image"])
@@ -131,9 +140,10 @@ def test_review_shows_only_due_cards(api, clock):
     first = read(api)
     answer(api, first)
     assert filters(api, mode="review")["card"] is None
-    clock.forward(hours=23)
+    # 몇 시에 풀었든 다음 날이 되면 나온다.
+    clock.forward(hours=11, minutes=59)
     assert read(api)["card"] is None
-    clock.forward(hours=1)
+    clock.forward(minutes=1)
     view = read(api)
     assert (view["card"]["id"], view["dueCount"]) == (first["card"]["id"], 1)
 
@@ -180,12 +190,18 @@ def test_previous_works_after_the_last_card_and_filters_leave_it(api):
 
 
 def test_schedule():
-    now = datetime(2027, 1, 1, tzinfo=UTC)
-    days, mastery = [], 0
-    for _ in range(5):
-        mastery, due = schedule(mastery, now)
-        days.append((due - now).days)
-    assert days == [1, 3, 7, 14, 14]
+    user = User(timezone="Asia/Seoul")
+    now = datetime(2027, 1, 1, 20, tzinfo=ZoneInfo("Asia/Seoul"))
+
+    def after(stage, **result):
+        stage, due = schedule(user, stage, now, **{"again": False, "hint": False, **result})
+        return stage, due - datetime(2027, 1, 1, tzinfo=ZoneInfo("Asia/Seoul"))
+
+    days = [after(stage)[1].days for stage in range(7)]
+    assert days == [1, 3, 7, 14, 30, 60, 60]
+    assert after(0, hint=True) == (1, timedelta(days=1))
+    assert after(3, hint=True) == (3, timedelta(days=7))
+    assert after(5, again=True) == (0, timedelta(hours=20, minutes=10))
 
 
 def test_mixed_follows_the_ratio(api, clock):
@@ -253,12 +269,11 @@ def test_typed_answer_is_recorded(api):
     assert typed == ["Hello", None]
 
 
-def test_senses_are_learned_separately_and_only_learned_ones_are_examined(api, clock):
+def test_senses_are_learned_separately(api, clock):
     assert read(api, "exam")["card"] is None
     assert api.put("/api/senses/get-over-1/learned").status_code == 204
     learned = [x["id"] for x in ok(api.get("/api/senses")) if x["learned"]]
     assert learned == ["get-over-1"]
-    assert read(api, "exam")["card"]["id"] == "e13"
     clock.forward(days=1)
     api.put("/api/senses/get-over-1/learned")
     with Session(engine) as db:
@@ -270,6 +285,8 @@ def test_hint_steps_and_sense_mastery(api):
     def run(hints, used):
         api.delete("/api/progress")
         api.put("/api/senses/get-over-1/learned")
+        filters(api, "exam", scope="all")
+        set_current("exam", "e13")
         view = read(api, "exam")
         shown = []
         for _ in range(hints):
@@ -291,7 +308,7 @@ def test_reset_clears_everything(api):
     assert api.delete("/api/progress").status_code == 204
     view = read(api)
     assert (view["today"], view["freshCount"]) == (0, 30)
-    assert (view["filters"]["goal"], view["filters"]["reviewRatio"]) == (1000, 30)
+    assert (view["filters"]["goal"], view["filters"]["reviewRatio"]) == (3, 30)
     assert not any(x["favorite"] for x in ok(api.get("/api/senses")))
 
 
@@ -318,6 +335,8 @@ def test_duplicate_sentence_is_rejected():
 
 def test_sample_content_links(api):
     linked = {c["sense"] for c in CARDS if c["track"] == "exam"}
+    # 구동사는 뜻마다 복습한다.
+    assert all(c["group"] == c["sense"] for c in CARDS if c["track"] == "exam")
     assert linked == {x["id"] for x in SENSES}
     for card in CARDS:
         assert len(card["answers"]) >= (1 if card["track"] == "word" else 2)
@@ -327,7 +346,7 @@ def test_sample_content_links(api):
 
 
 def test_learned_verbs_are_given_as_a_hint(api):
-    read(api, "exam")
+    filters(api, "exam", scope="all")
     set_current("exam", "e13")
     assert read(api, "exam")["card"]["learnedVerbs"] == []
     for sense in ("pick-up-1", "pick-up-2", "put-off-1", "come-up-1", "run-into-1"):
@@ -340,3 +359,145 @@ def test_learned_verbs_are_given_as_a_hint(api):
     assert "get over" in verbs
     assert read(api, "exam")["card"]["learnedVerbs"] == verbs
     assert read(api, "sentence")["card"]["learnedVerbs"] == []
+
+
+def learn(api, view):
+    return ok(api.post("/api/study/exam/learned", json={"senseId": view["sense"]["id"]}))
+
+
+def expression(group):
+    with Session(engine) as db:
+        query = select(ExpressionProgress).where(ExpressionProgress.expression_group == group)
+        return db.scalars(query).one()
+
+
+def test_auto_never_ends_and_starts_with_what_is_due(api, clock):
+    view, kinds = read(api, "image"), []
+    for _ in range(4):
+        kinds.append(view["card"]["kind"])
+        view = answer(api, view, track="image")
+    assert kinds == ["new"] * 4
+    for _ in range(10):
+        assert view["card"]["kind"] == "early"
+        before, view = view, answer(api, view, track="image")
+        assert view["card"]["id"] != before["card"]["id"]
+    # 미리 푼 것으로는 간격이 늘지 않는다.
+    with Session(engine) as db:
+        assert set(db.scalars(select(ExpressionProgress.stage))) == {1}
+
+    first = read(api)
+    answer(api, first)
+    clock.forward(days=1)
+    set_current("sentence", None)
+    view = read(api)
+    assert (view["card"]["id"], view["card"]["kind"]) == (first["card"]["id"], "review")
+
+
+def test_again_comes_back_after_ten_minutes(api, clock):
+    first = read(api)
+    group = next(c["group"] for c in CARDS if c["id"] == first["card"]["id"])
+    view = answer(api, first, again=True)
+    assert expression(group).stage == 0
+    assert answer(api, view)["card"]["id"] != first["card"]["id"]
+    clock.forward(minutes=10)
+    view = answer(api, read(api))
+    assert (view["card"]["id"], view["card"]["kind"]) == (first["card"]["id"], "review")
+    assert view["today"] == 3
+    assert answer(api, view)["today"] == 3
+    assert expression(group).stage == 1
+    with Session(engine) as db:
+        ratings = db.scalars(select(StudyAttempt.rating).order_by(StudyAttempt.id)).all()
+    assert ratings == ["again", "good", "good", "good"]
+
+
+def test_review_uses_another_sentence_of_the_same_expression(api, clock):
+    filters(api, "exam", scope="all")
+    set_current("exam", "e02")
+    answer(api, read(api, "exam"), track="exam")
+    clock.forward(days=1)
+    assert filters(api, "exam", scope="review")["card"]["id"] == "e03"
+    answer(api, read(api, "exam"), track="exam")
+    assert expression("pick-up-1").stage == 2
+    clock.forward(days=3)
+    assert read(api, "exam")["card"]["id"] == "e02"
+
+
+def test_phrasal_verbs_are_asked_a_few_cards_after_they_are_shown(api, clock):
+    view, steps = read(api, "exam"), []
+    for _ in range(8):
+        clock.forward(seconds=10)
+        if view["sense"]:
+            steps.append(("learn", view["sense"]["id"]))
+            view = learn(api, view)
+        else:
+            sense = next(c["sense"] for c in CARDS if c["id"] == view["card"]["id"])
+            steps.append(("ask", sense))
+            view = answer(api, view, track="exam")
+    ids = [x["id"] for x in SENSES]
+    assert steps == [
+        ("learn", ids[0]),
+        ("learn", ids[1]),
+        ("learn", ids[2]),
+        ("ask", ids[0]),
+        ("learn", ids[3]),
+        ("ask", ids[1]),
+        ("learn", ids[4]),
+        ("ask", ids[2]),
+    ]
+    for _ in range(40):
+        view = learn(api, view) if view["sense"] else answer(api, view, track="exam")
+    assert view["card"]["kind"] == "early"
+
+
+def test_showing_a_chosen_phrasal_verb_keeps_the_question(api):
+    view = read(api, "exam")
+    for _ in range(3):
+        view = learn(api, view)
+    question = view["card"]
+    view = ok(api.post("/api/study/exam/sense", json={"senseId": "get-over-1"}))
+    assert (view["card"], view["sense"]["verb"]) == (None, "get over")
+    body = {"cardId": question["id"]}
+    assert api.post("/api/study/exam/reveal", json=body).status_code == 409
+    assert learn(api, view)["card"]["id"] == question["id"]
+    body = {"senseId": "get-over-1"}
+    assert api.post("/api/study/exam/learned", json=body).status_code == 409
+    assert api.post("/api/study/exam/sense", json={"senseId": "x"}).status_code == 404
+
+
+def plan(api, track="sentence"):
+    row = next(x for x in ok(api.get("/api/home"))["today"] if x["track"] == track)
+    return row["done"], row["target"], row["reviews"], row["carried"]
+
+
+def test_unfinished_new_cards_move_to_the_next_day(api, clock):
+    assert plan(api) == (0, 3, 0, 0)
+    answer(api, read(api))
+    assert plan(api) == (1, 3, 0, 0)
+    clock.forward(days=1)
+    # 새 문제 3 + 어제 못 한 2 + 어제 푼 것 복습 1
+    assert plan(api) == (0, 6, 1, 2)
+    view = read(api)
+    assert (view["target"], view["reviews"], view["carried"]) == (6, 1, 2)
+    # 오래 쉬어도 하루치까지만 넘어온다.
+    clock.forward(days=20)
+    assert plan(api) == (0, 7, 1, 3)
+    assert filters(api, goal=10)["target"] == 14
+
+
+def test_plan_never_asks_for_more_than_there_is(api):
+    assert filters(api, "image", goal=50)["target"] == 4
+
+
+def test_home_calendar(api, clock):
+    view = read(api)
+    for _ in range(5):
+        view = answer(api, view)
+    clock.forward(days=1)
+    answer(api, read(api, "word"), track="word")
+    home = ok(api.get("/api/home"))
+    assert home["day"] == "2027-01-06"
+    # 목표보다 더 푼 것은 다른 탭을 한 것으로 치지 않는다.
+    assert home["days"][0] == {"date": "2027-01-05", "solved": 5, "done": 3, "target": 10}
+    assert (home["days"][1]["solved"], home["days"][1]["done"]) == (1, 1)
+    assert ok(api.get("/api/home?month=2026-12"))["days"] == []
+    assert api.get("/api/home?month=2027-13").status_code == 422

@@ -4,16 +4,15 @@ import '../core/icons.dart';
 import '../core/theme.dart';
 import '../services/models.dart';
 import '../services/stores.dart';
-import 'account/account_tab.dart';
-import 'phrasal_verbs/learn_screen.dart';
+import 'home/home_tab.dart';
 import 'study/study_screen.dart';
 
 const _tabs = [
   (label: '영단어', icon: AppIcon.word),
   (label: '문장 한영 전환', icon: AppIcon.swap),
+  (label: '홈', icon: AppIcon.home),
   (label: '구동사', icon: AppIcon.speak),
   (label: '이미지 전환', icon: AppIcon.image),
-  (label: '마이페이지', icon: AppIcon.user),
 ];
 
 class HomeScreen extends StatefulWidget {
@@ -26,8 +25,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  // 웹과 같이 문장 한영 전환부터 연다.
-  int _index = 1;
+  // 가운데 홈부터 연다.
+  int _index = 2;
+
+  static const _tabOf = {Track.word: 0, Track.sentence: 1, Track.exam: 3, Track.image: 4};
+
+  void _select(int index) => setState(() => _index = index);
 
   Widget _study(Track track) => StudyScreen(
     key: ValueKey(track),
@@ -43,15 +46,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: switch (_index) {
         0 => _study(Track.word),
         1 => _study(Track.sentence),
-        2 => LearnScreen(stores: widget.stores),
-        3 => _study(Track.image),
-        _ => AccountTab(stores: widget.stores),
+        2 => HomeTab(stores: widget.stores, onOpen: (track) => _select(_tabOf[track]!)),
+        3 => _study(Track.exam),
+        _ => _study(Track.image),
       },
     ),
-    bottomNavigationBar: _BottomNav(
-      index: _index,
-      onSelect: (index) => setState(() => _index = index),
-    ),
+    bottomNavigationBar: _BottomNav(index: _index, onSelect: _select),
   );
 }
 
@@ -81,7 +81,7 @@ class _BottomNav extends StatelessWidget {
                     label: tab.label,
                     icon: tab.icon,
                     selected: i == index,
-                    ring: tab.icon == AppIcon.user,
+                    ring: tab.icon == AppIcon.home,
                     onTap: () => onSelect(i),
                   ),
                 ),
@@ -106,7 +106,7 @@ class _NavItem extends StatelessWidget {
   final AppIcon icon;
   final bool selected;
 
-  /// 마이페이지는 아이콘과 이름을 함께 원으로 두른다.
+  /// 홈은 아이콘과 이름을 함께 원으로 두른다.
   final bool ring;
   final VoidCallback onTap;
 

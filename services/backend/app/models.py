@@ -1,6 +1,6 @@
 """콘텐츠(모두가 공유)와 사용자별 학습 기록을 나눠 둔다."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
@@ -25,6 +25,8 @@ class Track(StrEnum):
 
 
 class Mode(StrEnum):
+    # 복습할 것, 새 문제, 미리 복습 순서로 끊기지 않게 낸다.
+    auto = "auto"
     new = "new"
     review = "review"
     mixed = "mixed"
@@ -205,14 +207,38 @@ class PasswordReset(Base):
 
 class ContentProgress(Base):
     __tablename__ = "user_content_progress"
-    __table_args__ = (Index("ix_user_content_progress_due", "user_id", "next_review_at"),)
     user_id: Mapped[int] = user_key()
     content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"), primary_key=True)
     first_seen_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     attempt_count: Mapped[int]
-    mastery: Mapped[int]
+
+
+class ExpressionProgress(Base):
+    """복습 일정. 문장이 아니라 표현마다 하나다."""
+
+    __tablename__ = "user_expression_progress"
+    user_id: Mapped[int] = user_key()
+    track: Mapped[str] = mapped_column(primary_key=True)
+    expression_group: Mapped[str] = mapped_column(primary_key=True)
+    # 0은 못 말해서 다시 풀 것, 1부터는 복습 간격의 단계
+    stage: Mapped[int]
     next_review_at: Mapped[datetime]
+    started_at: Mapped[datetime]
+
+
+class DailyPlan(Base):
+    """그날 할 문제 수. 목표를 바꿔도 지난 날의 기록은 바뀌지 않는다."""
+
+    __tablename__ = "daily_plans"
+    user_id: Mapped[int] = user_key()
+    day: Mapped[date] = mapped_column(primary_key=True)
+    track: Mapped[str] = mapped_column(primary_key=True)
+    # 새 문제와 복습을 더한 수
+    target: Mapped[int]
+    reviews: Mapped[int]
+    # 새 문제 가운데 전날에서 넘어온 수
+    carried: Mapped[int]
 
 
 class SenseProgress(Base):
@@ -246,7 +272,7 @@ class StudyAttempt(Base):
     content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"))
     track: Mapped[str]
     answered_at: Mapped[datetime]
-    # 전에 쓰던 자가 평가. 지금은 이전/다음만 있어 새 기록은 비워 둔다.
+    # again은 "다시", good은 "다음". 평가 버튼이 없던 때의 기록은 비어 있다.
     rating: Mapped[str | None]
     hint_used: Mapped[bool]
     used_target: Mapped[bool | None]
@@ -261,13 +287,15 @@ class StudyState(Base):
     user_id: Mapped[int] = user_key()
     track: Mapped[str] = mapped_column(primary_key=True)
     goal: Mapped[int]
-    mode: Mapped[str] = mapped_column(server_default="new")
+    mode: Mapped[str] = mapped_column(server_default="auto")
     scope: Mapped[str] = mapped_column(server_default="learned")
     topic: Mapped[str | None]
     difficulty: Mapped[int | None]
     pattern: Mapped[str | None]
     favorites_only: Mapped[bool] = mapped_column(server_default=text("false"))
     current_id: Mapped[str | None] = mapped_column(ForeignKey("content_items.id"))
+    # 구동사 탭에서 보고 있는 구동사 카드. 있으면 문제보다 먼저 보여 준다.
+    current_sense_id: Mapped[str | None] = mapped_column(ForeignKey("phrasal_verb_senses.id"))
     # 이전 버튼으로 지난 문제를 보고 있으면 그 기록. 지금 문제는 current_id에 그대로 남는다.
     past_id: Mapped[int | None] = mapped_column(
         ForeignKey("study_attempts.id", ondelete="SET NULL")

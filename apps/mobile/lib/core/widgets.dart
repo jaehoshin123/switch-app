@@ -24,14 +24,7 @@ class KoText extends StatelessWidget {
 
 /// 모든 탭이 함께 쓰는 틀: 로고, 스크롤되는 본문, 고정된 버튼 영역, 설정 창
 class AppFrame extends StatelessWidget {
-  const AppFrame({
-    super.key,
-    required this.title,
-    required this.child,
-    this.action,
-    this.settings,
-    this.onExit,
-  });
+  const AppFrame({super.key, required this.title, required this.child, this.action, this.settings});
 
   final String title;
   final Widget child;
@@ -39,9 +32,6 @@ class AppFrame extends StatelessWidget {
 
   /// 없으면 설정 버튼을 감춘다.
   final WidgetBuilder? settings;
-
-  /// 앱 위를 덮는 화면이면 로고 대신 제목과 나가기 버튼을 보여 준다.
-  final VoidCallback? onExit;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -57,22 +47,11 @@ class AppFrame extends StatelessWidget {
               header: true,
               label: title,
               excludeSemantics: true,
-              child: onExit == null
-                  ? const Text(
-                      'Switch',
-                      style: TextStyle(
-                        fontSize: 23,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.brand,
-                      ),
-                    )
-                  : Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            ),
-            if (onExit != null)
-              Positioned(
-                left: 6,
-                child: TextButton(onPressed: onExit, child: const Text('나가기')),
+              child: const Text(
+                'Switch',
+                style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: AppColors.brand),
               ),
+            ),
             if (settings != null)
               Positioned(
                 right: 6,
@@ -310,10 +289,13 @@ class OfflineNote extends StatelessWidget {
 
 /// 이전은 좁게, 다음은 넓게 놓은 버튼 줄
 class StepButtons extends StatelessWidget {
-  const StepButtons({super.key, required this.onPrevious, this.next, this.onNext});
+  const StepButtons({super.key, required this.onPrevious, this.onAgain, this.next, this.onNext});
 
   /// 없으면 이전 버튼을 누를 수 없다.
   final VoidCallback? onPrevious;
+
+  /// 없으면 다시 버튼을 감춘다.
+  final VoidCallback? onAgain;
 
   /// 없으면 이전 버튼만 보여 준다.
   final String? next;
@@ -330,6 +312,14 @@ class StepButtons extends StatelessWidget {
           child: const Text('이전'),
         ),
       ),
+      if (onAgain != null)
+        Expanded(
+          child: OutlinedButton(
+            onPressed: onAgain,
+            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+            child: const Text('다시'),
+          ),
+        ),
       if (next != null)
         Expanded(
           flex: 2,

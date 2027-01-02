@@ -7,6 +7,37 @@ import '../../services/stores.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 
+/// 홈에서 여는 로그인 화면. 로그인하거나 가입하면 홈으로 돌아간다.
+class LoginPage extends StatelessWidget {
+  const LoginPage({super.key, required this.store});
+
+  final AccountStore store;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.transparent),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final account = store.data;
+          if (account?.profile != null) {
+            // 회원가입 화면이 위에 있었으면 그 화면이 닫힌 뒤에 닫는다.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+                Navigator.pop(context);
+              }
+            });
+          }
+          return account == null
+              ? Waiting(failed: store.failed, onRetry: store.reload)
+              : LoginView(store: store, account: account);
+        },
+      ),
+    ),
+  );
+}
+
 class LoginView extends StatefulWidget {
   const LoginView({super.key, required this.store, required this.account});
 
@@ -51,7 +82,7 @@ class _LoginViewState extends State<LoginView> {
 
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
     child: Form(
       key: _form,
       child: AutofillGroup(

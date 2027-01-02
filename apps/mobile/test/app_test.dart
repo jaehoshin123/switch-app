@@ -27,39 +27,49 @@ class FakeBackend {
   int solved = 0;
   bool past = false;
   final passwordRequests = <Map>[];
+  final nextRequests = <Map>[];
+  bool loggedIn = false;
 
   Iterable<String> get calls => requests.map((r) => '${r.method} ${r.url.path}');
 
+  /// 구동사 탭은 verb 1부터 보여 주고 세 개를 본 뒤 문제를 낸다.
+  bool get showsSense => !past && learned.length < 3;
+
   Map<String, Object?> study(String track) => {
-    'card': {
-      'id': past ? '$track-old' : '$track-$solved',
-      'past': past,
-      'prompt': past ? '지난 문제' : '문제 $solved',
-      'image': null,
-      'favorite': false,
-      'hint': null,
-      'hintLevel': 0,
-      'learnedVerbs': track == 'exam' ? ['verb 1'] : <String>[],
-      'answer': revealed || past
-          ? {
-              'answers': ['I forgot my wallet.'],
-              'typed': typed,
-              'target': null,
-            }
-          : null,
-    },
+    'sense': track == 'exam' && showsSense ? senses[learned.length] : null,
+    'card': track == 'exam' && showsSense
+        ? null
+        : {
+            'id': past ? '$track-old' : '$track-$solved',
+            'past': past,
+            'kind': past ? null : 'new',
+            'prompt': past ? '지난 문제' : '문제 $solved',
+            'image': null,
+            'favorite': false,
+            'hint': null,
+            'hintLevel': 0,
+            'learnedVerbs': track == 'exam' ? ['verb 1'] : <String>[],
+            'answer': revealed || past
+                ? {
+                    'answers': ['I forgot my wallet.'],
+                    'typed': typed,
+                    'target': null,
+                  }
+                : null,
+          },
     'hasPrevious': solved > 0 && !past,
     'filters': {
-      'mode': 'new',
+      'mode': 'auto',
       'scope': 'learned',
       'topic': null,
       'difficulty': null,
       'pattern': null,
       'favoritesOnly': false,
-      'goal': 1000,
+      'goal': 3,
       'reviewRatio': 30,
     },
     'today': solved,
+    'target': 3,
     'freshCount': 3,
     'dueCount': 0,
     'total': 30,
@@ -69,7 +79,29 @@ class FakeBackend {
     'lastTyped': false,
   };
 
-  List<Object?> get senses => [
+  Map<String, Object?> home(String? month) => {
+    'day': '2027-01-06',
+    'today': [
+      for (final track in ['word', 'sentence', 'exam', 'image'])
+        {
+          'track': track,
+          'done': solved,
+          'target': 3,
+          'reviews': 1,
+          'carried': track == 'word' ? 1 : 0,
+        },
+    ],
+    'days': month == null
+        ? [
+            {'date': '2027-01-05', 'solved': 12, 'done': 12, 'target': 12},
+            {'date': '2027-01-06', 'solved': 2, 'done': 2, 'target': 12},
+          ]
+        : [
+            {'date': '$month-20', 'solved': 7, 'done': 3, 'target': 10},
+          ],
+  };
+
+  List<Map<String, Object?>> get senses => [
     for (var i = 1; i <= 8; i++)
       {
         'id': 's$i',
@@ -101,6 +133,7 @@ class FakeBackend {
         past = true;
         reply = study(track);
       case ['study', final track, 'next']:
+        nextRequests.add(body!);
         if (!past) {
           revealed = false;
           solved++;
@@ -109,12 +142,28 @@ class FakeBackend {
         reply = study(track);
       case ['senses']:
         reply = senses;
-      case ['senses', final id, 'learned']:
-        learned.add(id);
+      case ['study', final track, 'learned']:
+        learned.add(body!['senseId'] as String);
+        reply = study(track);
+      case ['home']:
+        reply = home(request.url.queryParameters['month']);
+      case ['account', 'login']:
+        loggedIn = true;
       case ['account', 'password', _]:
         passwordRequests.add(body!);
       case ['account']:
-        reply = {'profile': null, 'answered': 0, 'learned': 0};
+        reply = {
+          'profile': loggedIn
+              ? {
+                  'name': '재호',
+                  'email': 'me@example.com',
+                  'username': 'jaeho',
+                  'createdAt': '2027-01-01T00:00:00Z',
+                }
+              : null,
+          'answered': 0,
+          'learned': 0,
+        };
     }
     return http.Response.bytes(
       reply == null ? [] : utf8.encode(jsonEncode(reply)),
@@ -139,8 +188,20 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openTab(WidgetTester tester, String name) async {
+    await tester.tap(find.text(name).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openLogin(WidgetTester tester) async {
+    await tester.ensureVisible(find.text('로그인 · 회원가입'));
+    await tester.tap(find.text('로그인 · 회원가입'));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('문장을 쓰고 정답과 비교한 뒤 다음을 누르면 새 문제가 나온다', (tester) async {
     await open(tester);
+    await openTab(tester, '문장 한영 전환');
     expect(tester.getRect(find.byTooltip('필터와 설정')).right, greaterThan(400));
     await tester.enterText(find.byType(TextField), 'I forgot it');
     await tester.tap(find.text('정답 확인'));
@@ -151,11 +212,13 @@ void main() {
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
     expect(backend.solved, 1);
+    expect(backend.nextRequests.single['again'], false);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
   });
 
   testWidgets('이전 문제를 보고 돌아와도 쓰던 답이 남아 있다', (tester) async {
     await open(tester);
+    await openTab(tester, '문장 한영 전환');
     await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('다음'));
@@ -174,8 +237,7 @@ void main() {
 
   testWidgets('이메일로 받은 인증번호로 비밀번호를 바꾼다', (tester) async {
     await open(tester);
-    await tester.tap(find.text('마이페이지'));
-    await tester.pumpAndSettle();
+    await openLogin(tester);
     await tester.tap(find.text('비밀번호를 잊으셨나요?'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'me@example.com');
@@ -203,36 +265,61 @@ void main() {
 
   testWidgets('첫 응답으로 받은 세션을 저장하고 다음 요청에 보낸다', (tester) async {
     await open(tester);
-    await tester.tap(find.text('마이페이지'));
-    await tester.pumpAndSettle();
+    await openLogin(tester);
     expect(session.value, 'token');
     expect(backend.requests.first.headers, isNot(contains('cookie')));
     expect(backend.requests.last.headers['cookie'], 'switch_session=token');
     expect(find.text('회원가입'), findsOneWidget);
   });
 
-  testWidgets('구동사 네 개를 보면 시험이 열리고 나가면 돌아온다', (tester) async {
+  testWidgets('구동사를 보고 나면 문장 문제가 이어지고, 다시를 누르면 다시 풀 문제로 보낸다', (tester) async {
     await open(tester);
-    await tester.tap(find.text('구동사'));
-    await tester.pumpAndSettle();
-    for (var i = 0; i < 3; i++) {
-      expect(find.text('활용 시험 보기'), findsNothing);
+    await openTab(tester, '구동사');
+    for (var i = 1; i <= 3; i++) {
+      expect(find.text('verb $i'), findsOneWidget);
       await tester.tap(find.text('다음'));
       await tester.pumpAndSettle();
     }
-    expect(find.text('verb 4'), findsOneWidget);
+    expect(backend.learned, {'s1', 's2', 's3'});
+    expect(find.text('새 문제'), findsOneWidget);
+    expect(find.text('다시'), findsNothing);
 
-    await tester.tap(find.text('활용 시험 보기'));
+    await tester.tap(find.text('정답 확인'));
     await tester.pumpAndSettle();
-    expect(backend.learned, {'s1', 's2', 's3', 's4'});
-    expect(
-      backend.calls.toList().indexOf('PUT /api/senses/s4/learned'),
-      lessThan(backend.calls.toList().indexOf('GET /api/study/exam')),
-    );
-    expect(find.text('학습한 구동사'), findsWidgets);
+    await tester.tap(find.text('다시'));
+    await tester.pumpAndSettle();
+    expect(backend.nextRequests.single, {'cardId': 'exam-0', 'usedTarget': false, 'again': true});
+  });
 
-    await tester.tap(find.text('나가기'));
+  testWidgets('홈에서 오늘 할 양과 달력을 보고 바로 학습으로 간다', (tester) async {
+    await open(tester);
+    expect(find.bySemanticsLabel('안녕하세요'), findsOneWidget);
+    expect(find.bySemanticsLabel('새 문제 8개, 복습 4개예요. 전에 못 한 1개가 넘어왔어요.'), findsOneWidget);
+    expect(find.bySemanticsLabel('1월 6일 2문제 풀었어요 · 목표 2/12'), findsOneWidget);
+    await tester.ensureVisible(find.text('5'));
+    await tester.tap(find.text('5'));
     await tester.pumpAndSettle();
-    expect(find.text('verb 4'), findsOneWidget);
+    expect(find.bySemanticsLabel('1월 5일 12문제 풀었어요 · 목표 12/12'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('이전 달'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026년 12월'), findsOneWidget);
+    expect(find.text('학습한 날 1일'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('영단어').first);
+    await tester.tap(find.text('영단어').first);
+    await tester.pumpAndSettle();
+    expect(backend.calls, contains('GET /api/study/word'));
+  });
+
+  testWidgets('로그인하면 홈으로 돌아와 이름으로 인사한다', (tester) async {
+    await open(tester);
+    await openLogin(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'jaeho');
+    await tester.enterText(find.byType(TextField).at(1), 'password');
+    await tester.tap(find.widgetWithText(FilledButton, '로그인'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('안녕하세요, 재호님'), findsOneWidget);
+    expect(find.text('아이디를 잊으셨나요?'), findsNothing);
   });
 }

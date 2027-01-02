@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { resetProgress } from "@/data/api";
-import { updateUi } from "@/data/ui-state";
-import type { Filters, LearnFilter, Mode, Scope, Sense, Study, Track } from "@/domain/types";
+import { resetProgress, useSenses } from "@/data/api";
+import { updateUi, useUi } from "@/data/ui-state";
+import { filterSenses } from "@/domain/senses";
+import type { Filters, LearnFilter, Mode, Scope, Study, Track } from "@/domain/types";
+import { Offline } from "./Screen";
 
-export const MODES: Record<Mode, string> = { new: "신규", review: "복습", mixed: "혼합", random: "전체 랜덤" };
+export const MODES: Record<Mode, string> = { auto: "이어서 학습", new: "신규", review: "복습", mixed: "혼합", random: "전체 랜덤" };
 export const SCOPES: Record<Scope, string> = {
-  learned: "학습한 구동사",
+  learned: "이어서 학습",
   all: "전체 구동사",
   review: "복습 필요",
   favorite: "즐겨찾기",
@@ -98,10 +100,11 @@ const SampleNote = ({ count, unit }: { count: number; unit: string }) => (
   <p className="note">지금은 예시 콘텐츠 {count}{unit}만 들어 있고 아직 사람 검수를 받지 않았어요.</p>
 );
 
-export function StudySettings({ study, track, onChange, onReset }: {
+export function StudySettings({ study, track, onChange, onShowSense, onReset }: {
   study: Study;
   track: Track;
   onChange: (filters: Partial<Filters>) => void;
+  onShowSense: (senseId: string) => void;
   onReset: () => void;
 }) {
   const { filters } = study;
@@ -109,7 +112,7 @@ export function StudySettings({ study, track, onChange, onReset }: {
   return (
     <>
       {track === "exam" ? (
-        <Choices label="시험 범위" options={SCOPES} value={filters.scope} onChange={(scope) => onChange({ scope })} />
+        <Choices label="학습 모드" options={SCOPES} value={filters.scope} onChange={(scope) => onChange({ scope })} />
       ) : (
         <Choices label="학습 모드" options={MODES} value={filters.mode} onChange={(mode) => onChange({ mode })} />
       )}
@@ -125,41 +128,43 @@ export function StudySettings({ study, track, onChange, onReset }: {
           <input type="checkbox" checked={filters.favoritesOnly} onChange={(e) => onChange({ favoritesOnly: e.target.checked })} />
         </label>
       )}
-      {track !== "exam" && <NumberField key={`goal-${filters.goal}`} label="오늘 목표 문제 수" min={1} max={1000} value={filters.goal}
-        onChange={(goal) => onChange({ goal })} />}
+      <NumberField key={`goal-${filters.goal}`} label="하루 새 문제 수" min={1} max={1000} value={filters.goal}
+        onChange={(goal) => onChange({ goal })} />
+      <p className="note">복습할 문제는 여기에 더해져요. 못 한 새 문제는 다음 날로 넘어가요.</p>
       {track !== "exam" && filters.mode === "mixed" && (
         <NumberField key={`ratio-${filters.reviewRatio}`} label="복습 비율(%)" min={0} max={100} value={filters.reviewRatio}
           onChange={(reviewRatio) => onChange({ reviewRatio })} />
       )}
       <dl className="counts">
         <div><dt>남은 신규</dt><dd>{study.freshCount}</dd></div>
-        <div><dt>지금 복습할 문제</dt><dd>{study.dueCount}</dd></div>
+        <div><dt>지금 복습할 표현</dt><dd>{study.dueCount}</dd></div>
       </dl>
+      {track === "exam" && <SenseList onShow={onShowSense} />}
       <SampleNote count={study.total} unit={track === "word" ? "단어" : "문제"} />
       <Reset onDone={onReset} />
     </>
   );
 }
 
-export function LearnSettings({ total, list, learn, onReset }: {
-  total: number;
-  list: Sense[];
-  learn: { senseId: string | null; filter: LearnFilter; query: string };
-  onReset: () => void;
-}) {
+/** 구동사 목록. 고르면 그 구동사 카드를 바로 보여 준다. */
+function SenseList({ onShow }: { onShow: (senseId: string) => void }) {
+  const ui = useUi();
+  const { senses, failed, reload } = useSenses();
+  if (!ui || !senses) return failed ? <Offline onRetry={reload} /> : null;
+  const { learn } = ui;
   const change = (patch: Partial<typeof learn>) => updateUi((s) => ({ ...s, learn: { ...s.learn, ...patch } }));
+  const list = filterSenses(senses, learn.filter, learn.query);
   return (
     <>
       <label className="search">
         <span>구동사나 뜻 검색</span>
-        <input type="search" value={learn.query} onChange={(e) => change({ query: e.target.value, senseId: null })} />
+        <input type="search" value={learn.query} onChange={(e) => change({ query: e.target.value })} />
       </label>
-      <Choices label="보기" options={LEARN} value={learn.filter} onChange={(filter) => change({ filter, senseId: null })} />
+      <Choices label="구동사 목록" options={LEARN} value={learn.filter} onChange={(filter) => change({ filter })} />
       <ul className="sense-list">
         {list.map((x) => (
           <li key={x.id}>
-            <button type="button" aria-current={learn.senseId === x.id || undefined}
-              onClick={(e) => { change({ senseId: x.id }); e.currentTarget.closest("dialog")?.close(); }}>
+            <button type="button" onClick={(e) => { onShow(x.id); e.currentTarget.closest("dialog")?.close(); }}>
               <b>{x.verb}</b>
               <span>{x.meaning}</span>
               {x.learned && <small>완료</small>}
@@ -169,8 +174,6 @@ export function LearnSettings({ total, list, learn, onReset }: {
       </ul>
       {!list.length && <p className="note">조건에 맞는 구동사가 없어요.</p>}
       <p className="note">실제 사용 빈도는 아직 확인하지 않아 순위 없이 보여 줘요.</p>
-      <SampleNote count={total} unit="개 의미" />
-      <Reset onDone={onReset} />
     </>
   );
 }

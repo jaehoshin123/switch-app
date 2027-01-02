@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/models.dart';
 import '../../services/stores.dart';
+import '../phrasal_verbs/sense_list.dart';
 import '../reset_progress.dart';
 
 class StudySettings extends StatelessWidget {
@@ -30,7 +31,7 @@ class StudySettings extends StatelessWidget {
         children: [
           if (exam)
             _Choices(
-              label: '시험 범위',
+              label: '학습 모드',
               options: scopes,
               value: filters.scope,
               onChanged: (value) => change('scope', value),
@@ -69,15 +70,16 @@ class StudySettings extends StatelessWidget {
                 onChanged: (value) => change('favoritesOnly', value),
               ),
             ),
-            _NumberField(
-              key: ValueKey('goal-${filters.goal}'),
-              label: '오늘 목표 문제 수',
-              value: filters.goal,
-              min: 1,
-              max: 1000,
-              onChanged: (value) => change('goal', value),
-            ),
           ],
+          _NumberField(
+            key: ValueKey('goal-${filters.goal}'),
+            label: '하루 새 문제 수',
+            value: filters.goal,
+            min: 1,
+            max: 1000,
+            onChanged: (value) => change('goal', value),
+          ),
+          const KoText('복습할 문제는 여기에 더해져요. 못 한 새 문제는 다음 날로 넘어가요.', style: noteStyle),
           if (!exam && filters.mode == 'mixed')
             _NumberField(
               key: ValueKey('ratio-${filters.reviewRatio}'),
@@ -87,12 +89,13 @@ class StudySettings extends StatelessWidget {
               max: 100,
               onChanged: (value) => change('reviewRatio', value),
             ),
-          KoText('남은 신규 ${study.freshCount}개, 지금 복습할 문제 ${study.dueCount}개', style: noteStyle),
+          KoText('남은 신규 ${study.freshCount}개, 지금 복습할 표현 ${study.dueCount}개', style: noteStyle),
           KoText(
             '지금은 예시 콘텐츠 ${study.total}${track == Track.word ? '단어' : '문제'}만 들어 있고 '
             '아직 사람 검수를 받지 않았어요.',
             style: noteStyle,
           ),
+          if (exam) SenseList(stores: stores),
           ResetProgress(stores: stores, onDone: store.reload),
         ],
       );

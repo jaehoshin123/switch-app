@@ -5,8 +5,9 @@ typedef Json = Map<String, dynamic>;
 
 enum Track { word, sentence, exam, image }
 
-const modes = {'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
-const scopes = {'learned': '학습한 구동사', 'all': '전체 구동사', 'review': '복습 필요', 'favorite': '즐겨찾기'};
+const modes = {'auto': '이어서 학습', 'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
+const kinds = {'new': '새 문제', 'review': '복습', 'early': '미리 복습'};
+const scopes = {'learned': '이어서 학습', 'all': '전체 구동사', 'review': '복습 필요', 'favorite': '즐겨찾기'};
 
 List<String> _strings(Object? value) => (value as List).cast<String>();
 
@@ -36,7 +37,8 @@ class StudyCard {
       hintLevel = json['hintLevel'] as int,
       learnedVerbs = _strings(json['learnedVerbs']),
       answer = json['answer'] == null ? null : Answer(json['answer'] as Json),
-      past = json['past'] as bool;
+      past = json['past'] as bool,
+      kind = json['kind'] as String?;
 
   final String id;
   final String prompt;
@@ -52,6 +54,9 @@ class StudyCard {
 
   /// 이전 버튼으로 다시 보는 지난 문제
   final bool past;
+
+  /// 기본 모드에서 이 문제가 나온 까닭
+  final String? kind;
 }
 
 class Filters {
@@ -78,9 +83,11 @@ class Filters {
 class Study {
   Study(Json json)
     : card = json['card'] == null ? null : StudyCard(json['card'] as Json),
+      sense = json['sense'] == null ? null : Sense(json['sense'] as Json),
       hasPrevious = json['hasPrevious'] as bool,
       filters = Filters(json['filters'] as Json),
       today = json['today'] as int,
+      target = json['target'] as int,
       freshCount = json['freshCount'] as int,
       dueCount = json['dueCount'] as int,
       total = json['total'] as int,
@@ -89,9 +96,15 @@ class Study {
       patterns = _strings(json['patterns']);
 
   final StudyCard? card;
+
+  /// 구동사 탭에서 문제 대신 보여 줄 구동사 카드
+  final Sense? sense;
   final bool hasPrevious;
   final Filters filters;
   final int today;
+
+  /// 오늘 할 양
+  final int target;
   final int freshCount;
   final int dueCount;
   final int total;
@@ -146,4 +159,54 @@ class Account {
   final Profile? profile;
   final int answered;
   final int learned;
+}
+
+class TodayTrack {
+  TodayTrack(Json json)
+    : track = Track.values.byName(json['track'] as String),
+      done = json['done'] as int,
+      target = json['target'] as int,
+      reviews = json['reviews'] as int,
+      carried = json['carried'] as int;
+
+  final Track track;
+  final int done;
+  final int target;
+
+  /// target 가운데 복습할 것과 전날에서 넘어온 새 문제
+  final int reviews;
+  final int carried;
+}
+
+enum DayLevel { none, some, full }
+
+class DayRecord {
+  DayRecord(Json json)
+    : date = json['date'] as String,
+      solved = json['solved'] as int,
+      done = json['done'] as int,
+      target = json['target'] as int;
+
+  /// YYYY-MM-DD
+  final String date;
+  final int solved;
+  final int done;
+  final int target;
+
+  DayLevel get level => solved == 0
+      ? DayLevel.none
+      : done >= target
+      ? DayLevel.full
+      : DayLevel.some;
+}
+
+class Home {
+  Home(Json json)
+    : day = json['day'] as String,
+      today = [for (final x in json['today'] as List) TodayTrack(x as Json)],
+      days = {for (final x in json['days'] as List) (x as Json)['date'] as String: DayRecord(x)};
+
+  final String day;
+  final List<TodayTrack> today;
+  final Map<String, DayRecord> days;
 }

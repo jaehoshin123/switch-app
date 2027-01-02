@@ -1,6 +1,6 @@
 // 백엔드 응답 모양. services/backend/app/schemas.py와 맞춘다.
 export type Track = "word" | "sentence" | "exam" | "image";
-export type Mode = "new" | "review" | "mixed" | "random";
+export type Mode = "auto" | "new" | "review" | "mixed" | "random";
 export type Scope = "learned" | "all" | "review" | "favorite";
 export type LearnFilter = "all" | "unlearned" | "learned" | "favorite";
 
@@ -21,6 +21,8 @@ export interface Card {
   } | null;
   /** 이전 버튼으로 다시 보는 지난 문제 */
   past: boolean;
+  /** 기본 모드에서 이 문제가 나온 까닭 */
+  kind: "new" | "review" | "early" | null;
 }
 
 export interface Filters {
@@ -36,9 +38,15 @@ export interface Filters {
 
 export interface Study {
   card: Card | null;
+  /** 구동사 탭에서 문제 대신 보여 줄 구동사 카드 */
+  sense: Sense | null;
   hasPrevious: boolean;
   filters: Filters;
   today: number;
+  /** 오늘 할 양. 그중 복습할 것과 전날에서 넘어온 새 문제 */
+  target: number;
+  reviews: number;
+  carried: number;
   freshCount: number;
   dueCount: number;
   total: number;
@@ -64,4 +72,26 @@ export interface Account {
   profile: { name: string; email: string; username: string; createdAt: string } | null;
   answered: number;
   learned: number;
+}
+
+export interface Today {
+  track: Track;
+  done: number;
+  target: number;
+  reviews: number;
+  carried: number;
+}
+
+export interface Day {
+  /** YYYY-MM-DD */
+  date: string;
+  solved: number;
+  done: number;
+  target: number;
+}
+
+export interface Home {
+  day: string;
+  today: Today[];
+  days: Day[];
 }

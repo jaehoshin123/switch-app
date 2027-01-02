@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { filterSenses, neighbor, setOf } from "@/domain/senses";
+import { filterSenses } from "@/domain/senses";
 import type { Sense } from "@/domain/types";
 
 const sense = (id: string, verb: string, meaning: string, learned = false, favorite = false): Sense => ({
@@ -18,16 +18,4 @@ it("필터와 검색을 함께 적용한다", () => {
   expect(ids(filterSenses(list, "unlearned", " PICK "))).toBe("b");
   expect(ids(filterSenses(list, "favorite", ""))).toBe("b");
   expect(ids(filterSenses(list, "all", "미루"))).toBe("c");
-});
-
-it("목록 끝에서 처음으로 돌아간다", () => {
-  expect(neighbor(list, "c", 1).id).toBe("a");
-  expect(neighbor(list, "a", -1).id).toBe("c");
-  expect(neighbor([list[0]], "a", 1).id).toBe("a");
-});
-
-it("등록된 순서대로 네 개씩 묶는다", () => {
-  const six = [..."abcdef"].map((id) => sense(id, id, id));
-  expect(ids(setOf(six, "d"))).toBe("abcd");
-  expect(ids(setOf(six, "e"))).toBe("ef");
 });

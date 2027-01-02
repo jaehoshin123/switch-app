@@ -1,4 +1,5 @@
-/** 학습 화면은 layout.tsx에 있다. */
+import { StudyScreen } from "@/components/StudyScreen";
+
 export default function PhrasalVerbsPage() {
-  return null;
+  return <StudyScreen track="exam" title="구동사" />;
 }

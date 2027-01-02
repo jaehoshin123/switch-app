@@ -11,14 +11,14 @@ interface Work {
 }
 
 interface UiState {
-  learn: { senseId: string | null; filter: LearnFilter; query: string };
+  learn: { filter: LearnFilter; query: string };
   /** 탭마다 지금 문제에서 입력하던 내용 */
   work: Partial<Record<Track, Work>>;
 }
 
 const KEY = "switch.ui.v1";
 const initial: UiState = {
-  learn: { senseId: null, filter: "all", query: "" },
+  learn: { filter: "all", query: "" },
   work: {},
 };
 const listeners = new Set<() => void>();

@@ -4,13 +4,14 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app import account, library, study
+from app import account, home, library, study
 from app.account import Db
 
 app = FastAPI(title="Switch API")
 app.include_router(account.router)
 app.include_router(study.router)
 app.include_router(library.router)
+app.include_router(home.router)
 # 문제에 쓰는 그림. 웹과 모바일이 함께 쓴다.
 app.mount(study.MEDIA_URL, StaticFiles(directory=Path(__file__).parent.parent / "media"))
 

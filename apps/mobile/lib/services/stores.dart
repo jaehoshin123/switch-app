@@ -81,15 +81,22 @@ class StudyStore extends Resource<Study> {
   Future<void> hint() => _post('hint', {'cardId': data!.card!.id});
   Future<void> restart() => _post('restart');
   Future<void> previous() => _post('previous');
-  Future<void> next() => _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget});
+  Future<void> next({bool again = false}) =>
+      _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget, 'again': again});
+
+  /// 구동사 카드를 다음으로 넘긴다.
+  Future<void> learned() => _post('learned', {'senseId': data!.sense!.id});
+  Future<void> showSense(String id) => _post('sense', {'senseId': id});
 
   Future<void> setFilters(Json filters) =>
       run(() async => parse(await api.send('PATCH', '$path/filters', filters)));
 
   Future<void> toggleFavorite() {
-    final card = data!.card!;
+    final Study(:card, :sense) = data!;
     return run(() async {
-      await api.send('PUT', '/favorites/cards/${card.id}', {'on': !card.favorite});
+      await (sense == null
+          ? api.send('PUT', '/favorites/cards/${card!.id}', {'on': !card.favorite})
+          : api.send('PUT', '/favorites/senses/${sense.id}', {'on': !sense.favorite}));
       return fetch();
     });
   }
@@ -100,74 +107,21 @@ class StudyStore extends Resource<Study> {
   }
 }
 
+/// 구동사 목록
 class SenseStore extends Resource<List<Sense>> {
   SenseStore(Api api) : super(api, '/senses');
 
-  /// 네 개씩 묶고, 묶음의 마지막 것까지 보면 활용 시험을 볼 수 있다.
-  static const setSize = 4;
-  String? _currentId;
-
   @override
   List<Sense> parse(dynamic json) => [for (final x in json as List) Sense(x as Json)];
+}
 
-  /// 보던 것. 앱을 새로 열면 아직 학습하지 않은 첫 번째부터 시작한다.
-  int get index {
-    final list = data!;
-    final at = list.indexWhere((x) => x.id == _currentId);
-    if (at >= 0) return at;
-    final next = list.indexWhere((x) => !x.learned);
-    return next < 0 ? 0 : next;
-  }
-
-  Sense get current => data![index];
-
-  List<Sense> get currentSet {
-    final start = index ~/ setSize * setSize;
-    return data!.skip(start).take(setSize).toList();
-  }
-
-  /// 지금 보고 있는 것까지 센다.
-  int get seenInSet => currentSet.where((x) => x.learned || x.id == current.id).length;
-
-  void show(String id) {
-    _currentId = id;
-    notifyListeners();
-  }
-
-  void previous() => show(data![index - 1].id);
-
-  /// 다음으로 넘기면 지금 것은 학습한 것으로 기록한다.
-  Future<void> next() {
-    final sense = current;
-    show(data![(index + 1) % data!.length].id);
-    return _learn(sense);
-  }
-
-  Future<void> learnCurrent() {
-    show(current.id);
-    return _learn(current);
-  }
-
-  Future<void> _learn(Sense sense) async {
-    if (!sense.learned) await _put('/senses/${sense.id}/learned');
-  }
-
-  Future<void> toggleFavorite() {
-    final sense = current;
-    show(sense.id);
-    return _put('/favorites/senses/${sense.id}', {'on': !sense.favorite});
-  }
-
-  Future<void> _put(String url, [Json? body]) => run(() async {
-    await api.send('PUT', url, body);
-    return fetch();
-  });
+/// 오늘 할 양과 한 달 기록
+class HomeStore extends Resource<Home> {
+  /// month는 YYYY-MM. 없으면 이번 달
+  HomeStore(Api api, [String? month]) : super(api, month == null ? '/home' : '/home?month=$month');
 
   @override
-  void clear() {
-    _currentId = null;
-    super.clear();
-  }
+  Home parse(dynamic json) => Home(json as Json);
 }
 
 class AccountStore extends Resource<Account> {
@@ -219,13 +173,17 @@ class Stores {
   final Api api;
   late final study = {for (final track in Track.values) track: StudyStore(api, track)};
   late final senses = SenseStore(api);
+  late final home = HomeStore(api);
   late final account = AccountStore(api, _clear);
 
+  /// 전 사용자의 데이터를 버리고 홈은 바로 새로 받는다.
   void _clear() {
     for (final store in study.values) {
       store.clear();
     }
     senses.clear();
+    home.clear();
+    home.reload();
   }
 
   /// 학습 기록, 즐겨찾기, 설정을 모두 지운다. 실패하면 false

@@ -1,15 +1,19 @@
 """구동사 학습, 즐겨찾기, 기록 초기화"""
 
+from datetime import datetime
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import joinedload, selectinload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app import schemas as s
 from app.account import CurrentUser, Db, Now
 from app.models import (
     ContentItem,
     ContentProgress,
+    DailyPlan,
+    ExpressionProgress,
     Favorite,
     PhrasalVerb,
     Sense,
@@ -17,9 +21,35 @@ from app.models import (
     SenseProgress,
     StudyAttempt,
     StudyState,
+    User,
 )
 
 router = APIRouter(prefix="/api", tags=["library"])
+
+
+def sense_out(sense: Sense, *, learned: bool, favorite: bool) -> s.SenseOut:
+    return s.SenseOut(
+        id=sense.id,
+        verb=sense.verb.lemma,
+        meaning=sense.meaning,
+        usage=sense.usage_note,
+        separable=sense.separable,
+        examples=[s.ExampleOut(en=e.english, ko=e.korean) for e in sense.examples],
+        learned=learned,
+        favorite=favorite,
+    )
+
+
+def mark_learned(db: Session, user: User, sense_id: str, now: datetime) -> None:
+    """처음 학습한 때만 남긴다."""
+    statement = insert(SenseProgress).values(user_id=user.id, sense_id=sense_id, learned_at=now)
+    db.execute(
+        statement.on_conflict_do_update(
+            index_elements=["user_id", "sense_id"],
+            set_={"learned_at": now},
+            where=SenseProgress.learned_at.is_(None),
+        )
+    )
 
 
 @router.get("/senses")
@@ -41,33 +71,14 @@ def list_senses(db: Db, user: CurrentUser) -> list[s.SenseOut]:
         .options(joinedload(Sense.verb), selectinload(Sense.examples))
         .order_by(PhrasalVerb.frequency_rank.nulls_last(), Sense.position)
     )
-    return [
-        s.SenseOut(
-            id=x.id,
-            verb=x.verb.lemma,
-            meaning=x.meaning,
-            usage=x.usage_note,
-            separable=x.separable,
-            examples=[s.ExampleOut(en=e.english, ko=e.korean) for e in x.examples],
-            learned=x.id in learned,
-            favorite=x.id in favorites,
-        )
-        for x in senses
-    ]
+    return [sense_out(x, learned=x.id in learned, favorite=x.id in favorites) for x in senses]
 
 
 @router.put("/senses/{sense_id}/learned", status_code=204)
 def complete_sense(sense_id: str, db: Db, user: CurrentUser, now: Now) -> None:
     if db.get(Sense, sense_id) is None:
         raise HTTPException(404)
-    statement = insert(SenseProgress).values(user_id=user.id, sense_id=sense_id, learned_at=now)
-    db.execute(
-        statement.on_conflict_do_update(
-            index_elements=["user_id", "sense_id"],
-            set_={"learned_at": now},
-            where=SenseProgress.learned_at.is_(None),
-        )
-    )
+    mark_learned(db, user, sense_id, now)
 
 
 @router.put("/favorites/senses/{sense_id}", status_code=204)
@@ -99,6 +110,8 @@ def reset_progress(db: Db, user: CurrentUser) -> None:
         StudyState,
         StudyAttempt,
         ContentProgress,
+        ExpressionProgress,
+        DailyPlan,
         SenseProgress,
         Favorite,
         SenseFavorite,

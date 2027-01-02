@@ -2,7 +2,7 @@
 
 // 서버 데이터. 탭을 오가도 바로 보이도록 마지막 응답을 들고 있다가 새 응답으로 바꾼다.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { Account, Filters, Sense, Study, Track } from "@/domain/types";
+import type { Account, Filters, Home, Sense, Study, Track } from "@/domain/types";
 
 class ApiError extends Error {
   constructor(readonly status: number, detail?: unknown) {
@@ -97,7 +97,15 @@ export function useStudy(track: Track) {
     hint: (cardId: string) => send("POST", "hint", { cardId }),
     reveal: (cardId: string, typed: string) => send("POST", "reveal", { cardId, typed }),
     previous: () => send("POST", "previous"),
-    next: (cardId: string, usedTarget: boolean) => send("POST", "next", { cardId, usedTarget }),
+    next: (cardId: string, usedTarget: boolean, again = false) => send("POST", "next", { cardId, usedTarget, again }),
+    /** 구동사 카드를 다음으로 넘긴다. */
+    learned: (senseId: string) => send("POST", "learned", { senseId }),
+    showSense: (senseId: string) => send("POST", "sense", { senseId }),
+    setSenseFavorite: (senseId: string, on: boolean) =>
+      run(async () => {
+        await request("PUT", `/favorites/senses/${encodeURIComponent(senseId)}`, { on });
+        return request<Study>("GET", path);
+      }),
     setFavorite: (cardId: string, on: boolean) =>
       run(async () => {
         await request("PUT", `/favorites/cards/${encodeURIComponent(cardId)}`, { on });
@@ -107,20 +115,14 @@ export function useStudy(track: Track) {
 }
 
 export function useSenses() {
-  const path = "/senses";
-  const { data, failed, reload, run } = useResource<Sense[]>(path);
-  const change = (url: string, body?: unknown) =>
-    run(async () => {
-      await request("PUT", url, body);
-      return request<Sense[]>("GET", path);
-    });
-  return {
-    senses: data,
-    failed,
-    reload,
-    complete: (id: string) => change(`/senses/${encodeURIComponent(id)}/learned`),
-    setFavorite: (id: string, on: boolean) => change(`/favorites/senses/${encodeURIComponent(id)}`, { on }),
-  };
+  const { data, failed, reload } = useResource<Sense[]>("/senses");
+  return { senses: data, failed, reload };
+}
+
+/** month는 YYYY-MM. 없으면 이번 달 */
+export function useHome(month: string | null) {
+  const { data, failed, reload } = useResource<Home>(month ? `/home?month=${month}` : "/home");
+  return { home: data, failed, reload };
 }
 
 /** 실패했을 때 보여 줄 문장 */

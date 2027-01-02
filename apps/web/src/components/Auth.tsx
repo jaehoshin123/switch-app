@@ -19,7 +19,7 @@ function useAuth() {
   const signedIn = !!account?.profile;
 
   useEffect(() => {
-    if (signedIn) router.replace("/me");
+    if (signedIn) router.replace("/");
   }, [signedIn, router]);
 
   const submit = async (send: Send, body: Fields) => {
