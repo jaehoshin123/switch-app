@@ -81,7 +81,7 @@ class _HomeTabState extends State<HomeTab> {
               spacing: 8,
               children: [
                 _Count(label: '지금까지 푼 문제', value: account.answered),
-                _Count(label: '학습한 구동사 뜻', value: account.learned),
+                _Count(label: '학습한 구동사', value: account.learned),
               ],
             ),
             const SizedBox(height: 16),
@@ -148,12 +148,10 @@ class _TodayCard extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 12),
-          KoText(
-            '${done >= target ? '오늘 할 양을 다 했어요.' : plan}'
-            '${carried > 0 ? ' 전에 못 한 $carried개가 넘어왔어요.' : ''}',
-            style: noteStyle,
-          ),
+          if (done < target) ...[
+            const SizedBox(height: 12),
+            KoText('$plan${carried > 0 ? ' 전에 못 한 $carried개가 넘어왔어요.' : ''}', style: noteStyle),
+          ],
         ],
       ),
     );

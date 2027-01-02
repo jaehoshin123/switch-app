@@ -28,7 +28,7 @@ export function HomeScreen() {
         <Calendar key={now.home.day.slice(0, 7)} now={now.home} />
         <dl className="counts">
           <div><dt>지금까지 푼 문제</dt><dd>{account.answered}</dd></div>
-          <div><dt>학습한 구동사 뜻</dt><dd>{account.learned}</dd></div>
+          <div><dt>학습한 구동사</dt><dd>{account.learned}</dd></div>
         </dl>
         <AccountBox profile={account.profile} logout={logout} />
       </div>
@@ -60,10 +60,12 @@ function TodayCard({ today }: { today: Today[] }) {
           </li>
         ))}
       </ul>
-      <p className="note">
-        {done >= target ? "오늘 할 양을 다 했어요." : `새 문제 ${target - reviews}개${reviews ? `, 복습 ${reviews}개` : ""}예요.`}
-        {carried > 0 && ` 전에 못 한 ${carried}개가 넘어왔어요.`}
-      </p>
+      {done < target && (
+        <p className="note">
+          {`새 문제 ${target - reviews}개${reviews ? `, 복습 ${reviews}개` : ""}예요.`}
+          {carried > 0 && ` 전에 못 한 ${carried}개가 넘어왔어요.`}
+        </p>
+      )}
     </section>
   );
 }
