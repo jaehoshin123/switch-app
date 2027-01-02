@@ -191,6 +191,18 @@ class LoginSession(Base):
     expires_at: Mapped[datetime]
 
 
+class PasswordReset(Base):
+    """비밀번호를 다시 정할 때 쓰는 인증번호. 사용자마다 마지막에 보낸 것 하나만 쓸 수 있다."""
+
+    __tablename__ = "password_resets"
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    code_hash: Mapped[str]
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    sent_at: Mapped[datetime]
+
+
 class ContentProgress(Base):
     __tablename__ = "user_content_progress"
     __table_args__ = (Index("ix_user_content_progress_due", "user_id", "next_review_at"),)
@@ -199,7 +211,6 @@ class ContentProgress(Base):
     first_seen_at: Mapped[datetime]
     last_seen_at: Mapped[datetime]
     attempt_count: Mapped[int]
-    success_count: Mapped[int]
     mastery: Mapped[int]
     next_review_at: Mapped[datetime]
 
@@ -235,7 +246,8 @@ class StudyAttempt(Base):
     content_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"))
     track: Mapped[str]
     answered_at: Mapped[datetime]
-    rating: Mapped[str]
+    # 전에 쓰던 자가 평가. 지금은 이전/다음만 있어 새 기록은 비워 둔다.
+    rating: Mapped[str | None]
     hint_used: Mapped[bool]
     used_target: Mapped[bool | None]
     typed_answer: Mapped[str | None]
@@ -256,6 +268,10 @@ class StudyState(Base):
     pattern: Mapped[str | None]
     favorites_only: Mapped[bool] = mapped_column(server_default=text("false"))
     current_id: Mapped[str | None] = mapped_column(ForeignKey("content_items.id"))
+    # 이전 버튼으로 지난 문제를 보고 있으면 그 기록. 지금 문제는 current_id에 그대로 남는다.
+    past_id: Mapped[int | None] = mapped_column(
+        ForeignKey("study_attempts.id", ondelete="SET NULL")
+    )
     revealed: Mapped[bool] = mapped_column(server_default=text("false"))
     # 0 없음, 1 첫 글자, 2 구동사 전체
     hint: Mapped[int] = mapped_column(server_default=text("0"))

@@ -5,15 +5,6 @@ typedef Json = Map<String, dynamic>;
 
 enum Track { word, sentence, exam, image }
 
-enum Rating {
-  again('못함'),
-  hard('애매함'),
-  good('잘함');
-
-  const Rating(this.label);
-  final String label;
-}
-
 const modes = {'new': '신규', 'review': '복습', 'mixed': '혼합', 'random': '전체 랜덤'};
 const scopes = {'learned': '학습한 구동사', 'all': '전체 구동사', 'review': '복습 필요', 'favorite': '즐겨찾기'};
 
@@ -44,7 +35,8 @@ class StudyCard {
       hint = json['hint'] as String?,
       hintLevel = json['hintLevel'] as int,
       learnedVerbs = _strings(json['learnedVerbs']),
-      answer = json['answer'] == null ? null : Answer(json['answer'] as Json);
+      answer = json['answer'] == null ? null : Answer(json['answer'] as Json),
+      past = json['past'] as bool;
 
   final String id;
   final String prompt;
@@ -57,6 +49,9 @@ class StudyCard {
 
   /// 정답을 확인하기 전에는 서버가 보내지 않는다.
   final Answer? answer;
+
+  /// 이전 버튼으로 다시 보는 지난 문제
+  final bool past;
 }
 
 class Filters {
@@ -83,6 +78,7 @@ class Filters {
 class Study {
   Study(Json json)
     : card = json['card'] == null ? null : StudyCard(json['card'] as Json),
+      hasPrevious = json['hasPrevious'] as bool,
       filters = Filters(json['filters'] as Json),
       today = json['today'] as int,
       freshCount = json['freshCount'] as int,
@@ -93,6 +89,7 @@ class Study {
       patterns = _strings(json['patterns']);
 
   final StudyCard? card;
+  final bool hasPrevious;
   final Filters filters;
   final int today;
   final int freshCount;

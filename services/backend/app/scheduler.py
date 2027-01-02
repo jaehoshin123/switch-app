@@ -11,7 +11,6 @@ from app.models import (
     ContentProgress,
     Favorite,
     Mode,
-    Rating,
     Scope,
     SenseFavorite,
     SenseProgress,
@@ -23,16 +22,12 @@ from app.models import (
 
 SERVED = ("sample", "approved")
 GROUP_GAP = 3
-GOOD_DAYS = (1, 3, 7, 14)
+REVIEW_DAYS = (1, 3, 7, 14)
 
 
-def schedule(rating: Rating, mastery: int, now: datetime) -> tuple[int, datetime]:
-    """못함 10분, 애매함 4시간(당일), 잘함 1일 → 3일 → 7일 → 14일"""
-    if rating == Rating.again:
-        return 0, now + timedelta(minutes=10)
-    if rating == Rating.hard:
-        return min(mastery, 1), now + timedelta(hours=4)
-    return mastery + 1, now + timedelta(days=GOOD_DAYS[min(mastery, 3)])
+def schedule(mastery: int, now: datetime) -> tuple[int, datetime]:
+    """푼 횟수에 따라 1일 → 3일 → 7일 → 14일 뒤에 복습한다."""
+    return mastery + 1, now + timedelta(days=REVIEW_DAYS[min(mastery, 3)])
 
 
 def _progress(user: User, *conditions):
@@ -133,6 +128,7 @@ def pick_next(db: Session, user: User, state: StudyState, now: datetime) -> Cont
 def advance(db: Session, user: User, state: StudyState, now: datetime) -> None:
     card = pick_next(db, user, state, now)
     state.current_id = card.id if card else None
+    state.past_id = None
     state.revealed = False
     state.hint = 0
     state.typed_answer = None

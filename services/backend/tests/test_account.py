@@ -29,8 +29,7 @@ def account(api):
 def solve_one(api):
     card = api.get("/api/study/sentence").json()["card"]["id"]
     api.post("/api/study/sentence/reveal", json={"cardId": card})
-    body = {"cardId": card, "rating": "good"}
-    return api.post("/api/study/sentence/rate", json=body).json()["today"]
+    return api.post("/api/study/sentence/next", json={"cardId": card}).json()["today"]
 
 
 def test_reading_the_account_does_not_create_a_user(api):

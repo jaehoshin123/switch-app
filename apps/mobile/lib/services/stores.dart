@@ -57,12 +57,17 @@ class StudyStore extends Resource<Study> {
   final draft = TextEditingController();
   bool usedTarget = false;
 
+  /// 쓰던 내용이 어느 문제의 것인지. 지난 문제를 보고 와도 지우지 않는다.
+  String? _draftFor;
+
   @override
   Study parse(dynamic json) => Study(json as Json);
 
   @override
   void accept(Study value) {
-    if (value.card?.id != data?.card?.id) {
+    final card = value.card;
+    if (!(card?.past ?? false) && card?.id != _draftFor) {
+      _draftFor = card?.id;
       draft.clear();
       usedTarget = false;
     }
@@ -75,8 +80,8 @@ class StudyStore extends Resource<Study> {
   Future<void> reveal() => _post('reveal', {'cardId': data!.card!.id, 'typed': draft.text});
   Future<void> hint() => _post('hint', {'cardId': data!.card!.id});
   Future<void> restart() => _post('restart');
-  Future<void> rate(Rating rating) =>
-      _post('rate', {'cardId': data!.card!.id, 'rating': rating.name, 'usedTarget': usedTarget});
+  Future<void> previous() => _post('previous');
+  Future<void> next() => _post('next', {'cardId': data!.card!.id, 'usedTarget': usedTarget});
 
   Future<void> setFilters(Json filters) =>
       run(() async => parse(await api.send('PATCH', '$path/filters', filters)));
@@ -174,17 +179,21 @@ class AccountStore extends Resource<Account> {
   Account parse(dynamic json) => Account(json as Json);
 
   /// 성공하면 null, 실패하면 보여 줄 문장
-  Future<String?> _change(String action, [Json? body]) async {
+  Future<String?> _change(String action, [Json? body]) => _try(() async {
+    await api.send('POST', '$path/$action', body);
+    final account = await fetch();
+    // 사용자가 바뀌었으니 전 사용자의 화면 데이터를 버린다.
+    _onUserChanged();
+    accept(account);
+  });
+
+  static Future<String?> _try(Future<void> Function() job) async {
     try {
-      await api.send('POST', '$path/$action', body);
-      final account = await fetch();
-      // 사용자가 바뀌었으니 전 사용자의 화면 데이터를 버린다.
-      _onUserChanged();
-      accept(account);
+      await job();
       return null;
     } on ApiException catch (error) {
       return switch (error.status) {
-        401 || 409 => error.detail ?? '다시 시도해 주세요.',
+        400 || 401 || 409 => error.detail ?? '다시 시도해 주세요.',
         422 => '입력한 내용을 다시 확인해 주세요.',
         _ => _offline,
       };
@@ -198,6 +207,10 @@ class AccountStore extends Resource<Account> {
   Future<String?> login(Json body) => _change('login', body);
   Future<String?> signup(Json body) => _change('signup', body);
   Future<String?> logout() => _change('logout');
+  Future<String?> sendResetCode(Json body) =>
+      _try(() => api.send('POST', '$path/password/forgot', body));
+  Future<String?> resetPassword(Json body) =>
+      _try(() => api.send('POST', '$path/password/reset', body));
 }
 
 class Stores {

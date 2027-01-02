@@ -19,7 +19,7 @@ class StudyCardView extends StatelessWidget {
   Widget build(BuildContext context) {
     final answer = card.answer;
     final favorite = FavoriteButton(on: card.favorite, onPressed: store.toggleFavorite);
-    final answers = answer == null ? null : _Answers(store: store, answer: answer);
+    final answers = answer == null ? null : _Answers(store: store, answer: answer, past: card.past);
 
     if (card.imageSrc != null) {
       return Column(
@@ -166,10 +166,11 @@ class _Hints extends StatelessWidget {
 }
 
 class _Answers extends StatelessWidget {
-  const _Answers({required this.store, required this.answer});
+  const _Answers({required this.store, required this.answer, required this.past});
 
   final StudyStore store;
   final Answer answer;
+  final bool past;
 
   static const _heading = TextStyle(fontSize: 15, fontWeight: FontWeight.w600);
   static const _mark = TextStyle(backgroundColor: AppColors.accentSoft);
@@ -201,13 +202,14 @@ class _Answers extends StatelessWidget {
               style: const TextStyle(fontSize: 17),
             ),
             if (answer.form != null) KoText(answer.form!, style: noteStyle),
-            CheckboxListTile(
-              value: store.usedTarget,
-              onChanged: (value) => store.setUsedTarget(value ?? false),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: const Text('이 구동사를 써서 말했어요', style: TextStyle(fontSize: 17)),
-            ),
+            if (!past)
+              CheckboxListTile(
+                value: store.usedTarget,
+                onChanged: (value) => store.setUsedTarget(value ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('이 구동사를 써서 말했어요', style: TextStyle(fontSize: 17)),
+              ),
           ],
           if (typed != null) ...[
             const Text('내 답', style: _heading),

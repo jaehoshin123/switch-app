@@ -67,7 +67,7 @@ function Learn() {
   return (
     <Screen title="구동사" settings={settings}
       action={
-        <div className="learn-actions">
+        <div className="step-actions">
           <button type="button" className="secondary" disabled={atStart} onClick={previous}>이전</button>
           <button type="button" className="primary" onClick={next}>다음</button>
         </div>

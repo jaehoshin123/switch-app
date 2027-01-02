@@ -4,6 +4,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/models.dart';
 import '../../services/stores.dart';
+import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 
 class LoginView extends StatefulWidget {
@@ -45,6 +46,9 @@ class _LoginViewState extends State<LoginView> {
     }
   }
 
+  void _open(Widget screen) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (_) => screen));
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
     padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
@@ -80,17 +84,24 @@ class _LoginViewState extends State<LoginView> {
             ),
             if (_error != null) FormError(_error!),
             FilledButton(onPressed: _busy ? null : _submit, child: const Text('로그인')),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                onPressed: () => _open(ForgotPasswordScreen(store: widget.store)),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.muted,
+                  textStyle: const TextStyle(fontSize: 16),
+                ),
+                child: const Text('비밀번호를 잊으셨나요?'),
+              ),
+            ),
             Wrap(
               alignment: WrapAlignment.center,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const Text('아직 계정이 없으신가요?', style: noteStyle),
                 TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(builder: (_) => SignupScreen(store: widget.store)),
-                  ),
+                  onPressed: () => _open(SignupScreen(store: widget.store)),
                   child: const Text('회원가입'),
                 ),
               ],
@@ -105,6 +116,76 @@ class _LoginViewState extends State<LoginView> {
         ),
       ),
     ),
+  );
+}
+
+final emailRule = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+/// 로그인 화면에서 여는 화면들의 틀
+class AuthPage extends StatelessWidget {
+  const AuthPage({super.key, required this.title, required this.formKey, required this.children});
+
+  final String title;
+  final GlobalKey<FormState> formKey;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      centerTitle: true,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+    ),
+    body: SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Form(
+          key: formKey,
+          child: AutofillGroup(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// 새 비밀번호와 확인
+class NewPasswordFields extends StatelessWidget {
+  const NewPasswordFields({
+    super.key,
+    required this.label,
+    required this.password,
+    required this.confirm,
+    this.onSubmitted,
+  });
+
+  final String label;
+  final TextEditingController password;
+  final TextEditingController confirm;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      LabeledField(
+        label: label,
+        controller: password,
+        hint: '8자 이상',
+        autofill: AutofillHints.newPassword,
+        secret: true,
+        validator: (value) => value.length >= 8 ? null : '8자 이상 입력해 주세요.',
+      ),
+      LabeledField(
+        label: '$label 확인',
+        controller: confirm,
+        autofill: AutofillHints.newPassword,
+        secret: true,
+        validator: (value) => value == password.text ? null : '비밀번호가 서로 달라요. 다시 확인해 주세요.',
+        onSubmitted: onSubmitted,
+      ),
+    ],
   );
 }
 

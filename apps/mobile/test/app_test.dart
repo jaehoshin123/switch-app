@@ -25,19 +25,22 @@ class FakeBackend {
   String? typed;
   bool revealed = false;
   int solved = 0;
+  bool past = false;
+  final passwordRequests = <Map>[];
 
   Iterable<String> get calls => requests.map((r) => '${r.method} ${r.url.path}');
 
   Map<String, Object?> study(String track) => {
     'card': {
-      'id': '$track-$solved',
-      'prompt': '문제 $solved',
+      'id': past ? '$track-old' : '$track-$solved',
+      'past': past,
+      'prompt': past ? '지난 문제' : '문제 $solved',
       'image': null,
       'favorite': false,
       'hint': null,
       'hintLevel': 0,
       'learnedVerbs': track == 'exam' ? ['verb 1'] : <String>[],
-      'answer': revealed
+      'answer': revealed || past
           ? {
               'answers': ['I forgot my wallet.'],
               'typed': typed,
@@ -45,6 +48,7 @@ class FakeBackend {
             }
           : null,
     },
+    'hasPrevious': solved > 0 && !past,
     'filters': {
       'mode': 'new',
       'scope': 'learned',
@@ -93,14 +97,22 @@ class FakeBackend {
         typed = body!['typed'] as String;
         revealed = true;
         reply = study(track);
-      case ['study', final track, 'rate']:
-        revealed = false;
-        solved++;
+      case ['study', final track, 'previous']:
+        past = true;
+        reply = study(track);
+      case ['study', final track, 'next']:
+        if (!past) {
+          revealed = false;
+          solved++;
+        }
+        past = false;
         reply = study(track);
       case ['senses']:
         reply = senses;
       case ['senses', final id, 'learned']:
         learned.add(id);
+      case ['account', 'password', _]:
+        passwordRequests.add(body!);
       case ['account']:
         reply = {'profile': null, 'answered': 0, 'learned': 0};
     }
@@ -127,7 +139,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('문장을 쓰고 정답과 비교한 뒤 평가하면 다음 문제로 넘어간다', (tester) async {
+  testWidgets('문장을 쓰고 정답과 비교한 뒤 다음을 누르면 새 문제가 나온다', (tester) async {
     await open(tester);
     expect(tester.getRect(find.byTooltip('필터와 설정')).right, greaterThan(400));
     await tester.enterText(find.byType(TextField), 'I forgot it');
@@ -136,10 +148,57 @@ void main() {
     expect(find.text('I forgot it'), findsOneWidget);
     expect(find.text('I forgot my wallet.', findRichText: true), findsOneWidget);
 
-    await tester.tap(find.text('잘함'));
+    await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
     expect(backend.solved, 1);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, isEmpty);
+  });
+
+  testWidgets('이전 문제를 보고 돌아와도 쓰던 답이 남아 있다', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('정답 확인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'half done');
+
+    await tester.tap(find.text('이전'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('지난 문제'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('half done'), findsOneWidget);
+  });
+
+  testWidgets('이메일로 받은 인증번호로 비밀번호를 바꾼다', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('마이페이지'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('비밀번호를 잊으셨나요?'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'me@example.com');
+    await tester.tap(find.text('인증번호 받기'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), '12345678');
+    await tester.enterText(fields.at(1), 'new password');
+    await tester.enterText(fields.at(2), 'not the same');
+    await tester.tap(find.text('비밀번호 바꾸기'));
+    await tester.pumpAndSettle();
+    expect(backend.passwordRequests, hasLength(1));
+
+    await tester.enterText(fields.at(2), 'new password');
+    await tester.tap(find.text('비밀번호 바꾸기'));
+    await tester.pumpAndSettle();
+    expect(backend.passwordRequests.last, {
+      'email': 'me@example.com',
+      'code': '12345678',
+      'password': 'new password',
+    });
+    expect(find.text('로그인'), findsOneWidget);
   });
 
   testWidgets('첫 응답으로 받은 세션을 저장하고 다음 요청에 보낸다', (tester) async {

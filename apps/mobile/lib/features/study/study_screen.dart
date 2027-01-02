@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/models.dart';
 import '../../services/stores.dart';
@@ -61,11 +60,13 @@ class _StudyScreenState extends State<StudyScreen> {
         title: widget.title,
         onExit: widget.onExit,
         settings: (_) => StudySettings(stores: widget.stores, store: _store),
-        action: card == null
+        action: card == null && !study.hasPrevious
             ? null
-            : card.answer == null
-            ? FilledButton(onPressed: _reveal, child: const Text('정답 확인'))
-            : _Ratings(onRate: _store.rate),
+            : StepButtons(
+                onPrevious: study.hasPrevious ? _store.previous : null,
+                next: card == null ? null : (card.answer == null ? '정답 확인' : '다음'),
+                onNext: card?.answer == null ? _reveal : _store.next,
+              ),
         child: Column(
           children: [
             if (_store.failed) OfflineNote(onRetry: _store.reload),
@@ -78,42 +79,16 @@ class _StudyScreenState extends State<StudyScreen> {
             if (card == null)
               _Empty(store: _store, study: study, onExit: widget.onExit)
             else
-              StudyCardView(key: ValueKey(card.id), store: _store, card: card, onSubmit: _reveal),
+              StudyCardView(
+                key: ValueKey((card.id, card.past)),
+                store: _store,
+                card: card,
+                onSubmit: _reveal,
+              ),
           ],
         ),
       );
     },
-  );
-}
-
-class _Ratings extends StatelessWidget {
-  const _Ratings({required this.onRate});
-
-  final ValueChanged<Rating> onRate;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    spacing: 8,
-    children: [
-      for (final rating in Rating.values)
-        Expanded(
-          child: FilledButton(
-            onPressed: () => onRate(rating),
-            style: FilledButton.styleFrom(
-              padding: EdgeInsets.zero,
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              backgroundColor: switch (rating) {
-                Rating.again => Colors.white,
-                Rating.hard => AppColors.accentSoft,
-                Rating.good => AppColors.accent,
-              },
-              foregroundColor: rating == Rating.good ? Colors.white : AppColors.ink,
-              side: rating == Rating.again ? const BorderSide(color: AppColors.line) : null,
-            ),
-            child: Text(rating.label),
-          ),
-        ),
-    ],
   );
 }
 

@@ -1,6 +1,5 @@
 // 백엔드 응답 모양. services/backend/app/schemas.py와 맞춘다.
 export type Track = "word" | "sentence" | "exam" | "image";
-export type Rating = "again" | "hard" | "good";
 export type Mode = "new" | "review" | "mixed" | "random";
 export type Scope = "learned" | "all" | "review" | "favorite";
 export type LearnFilter = "all" | "unlearned" | "learned" | "favorite";
@@ -20,6 +19,8 @@ export interface Card {
     typed: string | null;
     target: { verb: string; meaning: string; form: string | null } | null;
   } | null;
+  /** 이전 버튼으로 다시 보는 지난 문제 */
+  past: boolean;
 }
 
 export interface Filters {
@@ -35,6 +36,7 @@ export interface Filters {
 
 export interface Study {
   card: Card | null;
+  hasPrevious: boolean;
   filters: Filters;
   today: number;
   freshCount: number;

@@ -105,7 +105,7 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .examples li { padding: 16px 0; border-bottom: 1px solid var(--line); }
 .examples b { display: block; font-size: 20px; line-height: 1.4; font-weight: 600; word-break: normal; }
 .examples span { display: block; margin-top: 4px; font-size: 17px; color: var(--muted); }
-.learn-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.step-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .secondary { min-height: 56px; border: 1px solid var(--line); border-radius: 12px; font-size: 20px; font-weight: 600; }
 .secondary:disabled { color: var(--muted); opacity: .5; cursor: default; }
 .set-progress { height: 66px; flex: none; }
@@ -122,10 +122,6 @@ input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--accent);
 .actions:empty { display: none; }
 .primary { width: 100%; min-height: 56px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 20px; font-weight: 700; }
 .primary:active { background: #0040c8; }
-.ratings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.ratings button { min-height: 56px; border-radius: 12px; border: 1px solid var(--line); font-size: 18px; font-weight: 700; }
-.ratings .hard { background: var(--accent-soft); border-color: var(--accent-soft); }
-.ratings .good { background: var(--accent); border-color: var(--accent); color: #fff; }
 .text-button { min-height: 44px; padding: 0 12px; color: var(--accent); font-size: 17px; font-weight: 600; }
 .text-button.danger { color: var(--danger); }
 
@@ -189,7 +185,7 @@ legend, .search span { display: block; margin-bottom: 8px; font-size: 15px; colo
   .settings-button, .exit-button { top: -4px; }
   .layer { padding-top: 4px; }
   .prompt { font-size: 24px; }
-  .primary, .ratings button { min-height: 46px; }
+  .primary, .secondary { min-height: 46px; }
   .bottom-nav a { flex-direction: row; justify-content: center; min-height: 0; padding: 7px 0; }
   .bottom-nav .icon, .nav-icon { width: 22px; height: 22px; }
   .ring::before { width: calc(100% - 4px); height: 34px; aspect-ratio: auto; border-radius: 17px; }
@@ -226,6 +222,9 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .login::after { flex: 1.6; }
 .auth-logo { margin: 16px 0 36px; text-align: center; font-size: 40px; line-height: 1.2; font-weight: 700; color: var(--brand); letter-spacing: -.02em; }
 .auth-top .icon-button { position: absolute; top: 50%; left: 8px; transform: translateY(-50%); color: var(--ink); }
+.auth-forgot { justify-self: center; display: inline-block; padding: 10px 4px; color: var(--muted); font-size: 16px; }
+.auth-done { display: grid; gap: 20px; margin-top: 24px; font-size: 18px; line-height: 1.5; }
+.auth-done .primary { display: grid; place-items: center; text-decoration: none; }
 .auth-switch { margin-top: 20px; text-align: center; font-size: 16px; color: var(--muted); }
 .auth-switch a { display: inline-block; padding: 10px 4px; color: var(--accent); font-weight: 600; }
 .auth .note { margin-top: 14px; text-align: center; }

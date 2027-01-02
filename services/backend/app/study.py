@@ -16,7 +16,6 @@ from app.models import (
     ContentProgress,
     Favorite,
     PhrasalVerb,
-    Rating,
     Sense,
     SenseProgress,
     StudyAttempt,
@@ -51,9 +50,29 @@ State = Annotated[StudyState, Depends(locked_state)]
 
 
 def current_card(db: Session, state: StudyState, card_id: str) -> ContentItem:
-    if state.current_id != card_id:
+    if state.past_id is not None or state.current_id != card_id:
         raise HTTPException(409, "지금 문제가 바뀌었습니다.")
     return db.get_one(ContentItem, card_id)
+
+
+def past_attempts(user: User, state: StudyState):
+    """이 탭에서 푼 기록. 내려간 문제는 뺀다."""
+    return (
+        select(StudyAttempt)
+        .join(ContentItem)
+        .where(
+            StudyAttempt.user_id == user.id,
+            StudyAttempt.track == state.track,
+            ContentItem.review_status.in_(SERVED),
+        )
+    )
+
+
+def previous_attempt(db: Session, user: User, state: StudyState) -> StudyAttempt | None:
+    query = past_attempts(user, state).order_by(StudyAttempt.id.desc()).limit(1)
+    if state.past_id is not None:
+        query = query.where(StudyAttempt.id < state.past_id)
+    return db.scalar(query)
 
 
 def today_count(db: Session, user: User, track: str, now: datetime) -> int:
@@ -87,16 +106,18 @@ def learned_verbs(db: Session, user: User, card: ContentItem) -> list[str]:
     return sorted([target, *others[: HINT_VERBS - 1]])
 
 
-def card_out(db: Session, user: User, state: StudyState, card: ContentItem) -> s.CardOut:
+def card_out(
+    db: Session, user: User, state: StudyState, card: ContentItem, past: StudyAttempt | None
+) -> s.CardOut:
     verb = card.sense.verb.lemma if card.sense else None
     answer = None
-    if state.revealed:
+    if past or state.revealed:
         target = card.sense and s.TargetOut(
             verb=verb, meaning=card.sense.meaning, form=card.usage_form
         )
         answer = s.AnswerOut(
             answers=[card.answer, *(a.answer for a in card.alternatives)],
-            typed=state.typed_answer,
+            typed=(past or state).typed_answer,
             target=target,
         )
     return s.CardOut(
@@ -105,10 +126,11 @@ def card_out(db: Session, user: User, state: StudyState, card: ContentItem) -> s
         image=card.image
         and s.ImageOut(src=f"{MEDIA_URL}/{card.image.storage_key}", alt=card.image.alt_text),
         favorite=db.get(Favorite, (user.id, card.id)) is not None,
-        hint=verb and {0: None, 1: f"{verb[0]}…"}.get(state.hint, verb),
-        hint_level=state.hint,
+        hint=None if past else verb and {0: None, 1: f"{verb[0]}…"}.get(state.hint, verb),
+        hint_level=0 if past else state.hint,
         learned_verbs=learned_verbs(db, user, card) if card.sense else [],
         answer=answer,
+        past=past is not None,
     )
 
 
@@ -130,9 +152,12 @@ def study_out(db: Session, user: User, state: StudyState, now: datetime) -> s.St
         .order_by(StudyAttempt.id.desc())
         .limit(1)
     )
-    card = db.get(ContentItem, state.current_id) if state.current_id else None
+    past = db.get(StudyAttempt, state.past_id) if state.past_id else None
+    card_id = past.content_id if past else state.current_id
+    card = db.get(ContentItem, card_id) if card_id else None
     return s.StudyOut(
-        card=card and card_out(db, user, state, card),
+        card=card and card_out(db, user, state, card, past),
+        has_previous=previous_attempt(db, user, state) is not None,
         filters=s.FiltersOut(
             mode=state.mode,
             scope=state.scope,
@@ -207,14 +232,33 @@ def reveal(body: s.RevealIn, db: Db, user: CurrentUser, state: State, now: Now) 
     return study_out(db, user, state, now)
 
 
-@router.post("/{track}/rate")
-def rate(body: s.RateIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
-    """자가 평가를 기록하고 다음 문제로 넘어간다."""
+@router.post("/{track}/previous")
+def previous(db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
+    """지난 문제를 정답과 함께 다시 보여 준다. 더 없으면 그대로 둔다."""
+    if attempt := previous_attempt(db, user, state):
+        state.past_id = attempt.id
+    return study_out(db, user, state, now)
+
+
+@router.post("/{track}/next")
+def next_card(body: s.NextIn, db: Db, user: CurrentUser, state: State, now: Now) -> s.StudyOut:
+    """지난 문제를 보고 있으면 한 칸 앞으로 가고, 아니면 푼 것으로 기록하고 새 문제를 낸다."""
+    if state.past_id is not None:
+        if db.get_one(StudyAttempt, state.past_id).content_id != body.card_id:
+            raise HTTPException(409, "지금 문제가 바뀌었습니다.")
+        state.past_id = db.scalar(
+            past_attempts(user, state)
+            .where(StudyAttempt.id > state.past_id)
+            .order_by(StudyAttempt.id)
+            .with_only_columns(StudyAttempt.id)
+            .limit(1)
+        )
+        return study_out(db, user, state, now)
+
     card = current_card(db, state, body.card_id)
     if not state.revealed:
-        raise HTTPException(409, "정답을 확인한 뒤에 평가할 수 있습니다.")
+        raise HTTPException(409, "정답을 확인한 뒤에 넘어갈 수 있습니다.")
 
-    good = body.rating == Rating.good
     progress = db.get(ContentProgress, (user.id, card.id))
     if progress is None:
         progress = ContentProgress(
@@ -222,14 +266,12 @@ def rate(body: s.RateIn, db: Db, user: CurrentUser, state: State, now: Now) -> s
             content_id=card.id,
             first_seen_at=now,
             attempt_count=0,
-            success_count=0,
             mastery=0,
         )
         db.add(progress)
     progress.last_seen_at = now
     progress.attempt_count += 1
-    progress.success_count += good
-    progress.mastery, progress.next_review_at = schedule(body.rating, progress.mastery, now)
+    progress.mastery, progress.next_review_at = schedule(progress.mastery, now)
 
     db.add(
         StudyAttempt(
@@ -237,14 +279,13 @@ def rate(body: s.RateIn, db: Db, user: CurrentUser, state: State, now: Now) -> s
             content_id=card.id,
             track=state.track,
             answered_at=now,
-            rating=body.rating,
             hint_used=state.hint > 0,
             used_target=body.used_target if card.sense_id else None,
             typed_answer=state.typed_answer,
         )
     )
-    # 문장 숙련도와 별개로, 목표 구동사를 힌트 없이 썼을 때만 의미 숙련도를 올린다.
-    if card.sense_id and good and body.used_target and state.hint == 0:
+    # 문제 숙련도와 별개로, 목표 구동사를 힌트 없이 썼을 때만 의미 숙련도를 올린다.
+    if card.sense_id and body.used_target and state.hint == 0:
         db.execute(
             insert(SenseProgress)
             .values(user_id=user.id, sense_id=card.sense_id, mastery=1)

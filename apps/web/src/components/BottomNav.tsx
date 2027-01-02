@@ -16,7 +16,7 @@ const TABS = [
 export function BottomNav() {
   const now = usePathname();
   const examOpen = useExamOpen();
-  const path = now === "/" ? "/sentences" : now === "/login" || now === "/signup" ? "/me" : now;
+  const path = now === "/" ? "/sentences" : ["/login", "/signup", "/forgot-password"].includes(now) ? "/me" : now;
   return (
     <nav className="bottom-nav" aria-label="학습 메뉴" inert={examOpen}>
       {TABS.map((t) => (

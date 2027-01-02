@@ -33,10 +33,18 @@ def reveal(api, view, track="sentence", typed=""):
     return ok(api.post(f"/api/study/{track}/reveal", json=body))
 
 
-def answer(api, view, rating="good", track="sentence", typed="", **extra):
+def go_next(api, view, track="sentence", **extra):
+    body = {"cardId": view["card"]["id"], **extra}
+    return ok(api.post(f"/api/study/{track}/next", json=body))
+
+
+def go_previous(api, track="sentence"):
+    return ok(api.post(f"/api/study/{track}/previous"))
+
+
+def answer(api, view, track="sentence", typed="", **extra):
     reveal(api, view, track, typed)
-    body = {"cardId": view["card"]["id"], "rating": rating, **extra}
-    return ok(api.post(f"/api/study/{track}/rate", json=body))
+    return go_next(api, view, track, **extra)
 
 
 def set_current(track, card_id):
@@ -51,7 +59,7 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
     view, seen = read(api), []
     while view["card"]:
         seen.append(view["card"]["id"])
-        view = answer(api, view, "again")
+        view = answer(api, view)
     assert sorted(seen) == sorted(c["id"] for c in CARDS if c["track"] == "sentence")
     clock.forward(days=30)
     view = read(api)
@@ -80,22 +88,22 @@ def test_current_card_and_answer_survive_reload(api):
     assert again["card"]["answer"]["typed"] == "I tried."
 
 
-def test_rating_needs_reveal_and_the_current_card(api):
+def test_next_needs_reveal_and_the_current_card(api):
     view = read(api)
-    body = {"cardId": view["card"]["id"], "rating": "good"}
-    assert api.post("/api/study/sentence/rate", json=body).status_code == 409
+    body = {"cardId": view["card"]["id"]}
+    assert api.post("/api/study/sentence/next", json=body).status_code == 409
     answer(api, view)
-    assert api.post("/api/study/sentence/rate", json=body).status_code == 409
+    assert api.post("/api/study/sentence/next", json=body).status_code == 409
 
 
-def test_same_card_rated_from_two_windows_is_recorded_once(api):
+def test_next_pressed_in_two_windows_is_recorded_once(api):
     view = read(api)
     reveal(api, view)
-    body = {"cardId": view["card"]["id"], "rating": "good"}
+    body = {"cardId": view["card"]["id"]}
     with ThreadPoolExecutor(5) as pool:
         codes = list(
             pool.map(
-                lambda _: api.post("/api/study/sentence/rate", json=body).status_code, range(5)
+                lambda _: api.post("/api/study/sentence/next", json=body).status_code, range(5)
             )
         )
     assert sorted(codes) == [200, 409, 409, 409, 409]
@@ -118,34 +126,70 @@ def test_similar_expressions_are_not_consecutive(api):
         assert answer(api, read(api, "exam"), track="exam")["card"]["id"] != "e03"
 
 
-def test_review_shows_only_due_cards_weakest_first(api, clock):
+def test_review_shows_only_due_cards(api, clock):
     first = read(api)
-    second = answer(api, first, "good")
-    answer(api, second, "again")
+    answer(api, first)
     assert filters(api, mode="review")["card"] is None
-    clock.forward(minutes=9)
+    clock.forward(hours=23)
     assert read(api)["card"] is None
-    clock.forward(minutes=1)
-    assert read(api)["card"]["id"] == second["card"]["id"]
-    clock.forward(days=1)
-    assert read(api)["dueCount"] == 2
-    assert filters(api, mode="review")["card"]["id"] == second["card"]["id"]
+    clock.forward(hours=1)
+    view = read(api)
+    assert (view["card"]["id"], view["dueCount"]) == (first["card"]["id"], 1)
+
+
+def test_previous_and_next_walk_through_past_cards(api):
+    first = read(api)
+    assert first["hasPrevious"] is False
+    assert go_previous(api)["card"] == first["card"]
+    second = answer(api, first, typed="my try")
+    third = answer(api, second)
+    reveal(api, third, typed="half done")
+
+    view = go_previous(api)
+    assert (view["card"]["id"], view["card"]["past"]) == (second["card"]["id"], True)
+    assert read(api)["card"] == view["card"]
+    view = go_previous(api)
+    assert view["card"]["id"] == first["card"]["id"]
+    assert view["card"]["answer"]["typed"] == "my try"
+    assert view["hasPrevious"] is False
+    # 지난 문제에서는 정답 확인이나 힌트를 받지 않는다.
+    body = {"cardId": third["card"]["id"]}
+    assert api.post("/api/study/sentence/reveal", json=body).status_code == 409
+    assert api.post("/api/study/sentence/next", json=body).status_code == 409
+
+    assert go_next(api, view)["card"]["id"] == second["card"]["id"]
+    view = go_next(api, second)
+    # 풀던 문제로 돌아오고, 오간 것은 푼 횟수에 들어가지 않는다.
+    assert (view["card"]["id"], view["card"]["past"]) == (third["card"]["id"], False)
+    assert view["card"]["answer"]["typed"] == "half done"
+    assert view["today"] == 2
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(StudyAttempt)) == 2
+
+
+def test_previous_works_after_the_last_card_and_filters_leave_it(api):
+    view = filters(api, "image", mode="random")
+    while view["card"]:
+        last, view = view, answer(api, view, track="image")
+    assert view["hasPrevious"] is True
+    assert go_previous(api, "image")["card"]["id"] == last["card"]["id"]
+    assert go_next(api, last, "image")["card"] is None
+    go_previous(api, "image")
+    assert filters(api, "image", mode="random")["card"]["past"] is False
 
 
 def test_schedule():
     now = datetime(2027, 1, 1, tzinfo=UTC)
     days, mastery = [], 0
     for _ in range(5):
-        mastery, due = schedule("good", mastery, now)
+        mastery, due = schedule(mastery, now)
         days.append((due - now).days)
     assert days == [1, 3, 7, 14, 14]
-    assert schedule("again", 5, now) == (0, now + timedelta(minutes=10))
-    assert schedule("hard", 5, now) == (1, now + timedelta(hours=4))
 
 
 def test_mixed_follows_the_ratio(api, clock):
     first = read(api)
-    answer(api, first, "again")
+    answer(api, first)
     clock.forward(days=1)
     filters(api, reviewRatio=100)
     assert filters(api, mode="mixed")["card"]["id"] == first["card"]["id"]
@@ -189,7 +233,7 @@ def test_favorites_filter(api):
 def test_today_counts_a_card_once_and_resets_at_local_midnight(api, clock):
     view = read(api)
     card = view["card"]["id"]
-    answer(api, view, "again")
+    answer(api, view)
     set_current("sentence", card)
     assert answer(api, read(api))["today"] == 1
     assert read(api, "image")["today"] == 0

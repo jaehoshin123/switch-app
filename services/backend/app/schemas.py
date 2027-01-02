@@ -4,7 +4,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.alias_generators import to_camel
 
-from app.models import Mode, Rating, Scope
+from app.models import Mode, Scope
 
 
 class Api(BaseModel):
@@ -41,6 +41,8 @@ class CardOut(Api):
     learned_verbs: list[str]
     hint_level: int
     answer: AnswerOut | None
+    # 이전 버튼으로 다시 보는 지난 문제
+    past: bool
 
 
 class FiltersOut(Api):
@@ -56,6 +58,7 @@ class FiltersOut(Api):
 
 class StudyOut(Api):
     card: CardOut | None
+    has_previous: bool
     filters: FiltersOut
     today: int
     fresh_count: int
@@ -92,8 +95,7 @@ class RevealIn(CardIn):
     typed: Annotated[str, Field(max_length=300)] = ""
 
 
-class RateIn(CardIn):
-    rating: Rating
+class NextIn(CardIn):
     used_target: bool = False
 
 
@@ -122,6 +124,15 @@ Username = Annotated[
     StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_]{4,20}$"),
 ]
 
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$"
+    ),
+    AfterValidator(str.lower),
+]
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+
 
 class LoginIn(Api):
     username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True)]
@@ -130,15 +141,19 @@ class LoginIn(Api):
 
 class SignupIn(Api):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
-    email: Annotated[
-        str,
-        StringConstraints(
-            strip_whitespace=True, max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$"
-        ),
-        AfterValidator(str.lower),
-    ]
+    email: Email
     username: Username
-    password: Annotated[str, Field(min_length=8, max_length=128)]
+    password: NewPassword
+
+
+class ForgotIn(Api):
+    email: Email
+
+
+class ResetIn(Api):
+    email: Email
+    code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\s*[0-9]{8}\s*$")]
+    password: NewPassword
 
 
 class ProfileOut(Api):

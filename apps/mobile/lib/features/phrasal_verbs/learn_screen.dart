@@ -68,20 +68,10 @@ class _LearnScreenState extends State<LearnScreen> {
       return AppFrame(
         title: '구동사',
         settings: (_) => _LearnSettings(stores: widget.stores),
-        action: Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _store.index == 0 ? null : _store.previous,
-                child: const Text('이전'),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: FilledButton(onPressed: _store.next, child: const Text('다음')),
-            ),
-          ],
+        action: StepButtons(
+          onPrevious: _store.index == 0 ? null : _store.previous,
+          next: '다음',
+          onNext: _store.next,
         ),
         child: Column(
           children: [

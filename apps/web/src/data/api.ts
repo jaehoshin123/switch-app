@@ -2,7 +2,7 @@
 
 // 서버 데이터. 탭을 오가도 바로 보이도록 마지막 응답을 들고 있다가 새 응답으로 바꾼다.
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { Account, Filters, Rating, Sense, Study, Track } from "@/domain/types";
+import type { Account, Filters, Sense, Study, Track } from "@/domain/types";
 
 class ApiError extends Error {
   constructor(readonly status: number, detail?: unknown) {
@@ -96,8 +96,8 @@ export function useStudy(track: Track) {
     restart: () => send("POST", "restart"),
     hint: (cardId: string) => send("POST", "hint", { cardId }),
     reveal: (cardId: string, typed: string) => send("POST", "reveal", { cardId, typed }),
-    rate: (cardId: string, rating: Rating, usedTarget: boolean) =>
-      send("POST", "rate", { cardId, rating, usedTarget }),
+    previous: () => send("POST", "previous"),
+    next: (cardId: string, usedTarget: boolean) => send("POST", "next", { cardId, usedTarget }),
     setFavorite: (cardId: string, on: boolean) =>
       run(async () => {
         await request("PUT", `/favorites/cards/${encodeURIComponent(cardId)}`, { on });
@@ -122,6 +122,19 @@ export function useSenses() {
     setFavorite: (id: string, on: boolean) => change(`/favorites/senses/${encodeURIComponent(id)}`, { on }),
   };
 }
+
+/** 실패했을 때 보여 줄 문장 */
+const problem = (error: unknown) => {
+  if (error instanceof ApiError && [400, 401, 409].includes(error.status)) return error.message;
+  if (error instanceof ApiError && error.status === 422) return "입력한 내용을 다시 확인해 주세요.";
+  return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+};
+
+/** 비밀번호 찾기. 성공하면 null, 실패하면 보여 줄 문장 */
+const password = (action: string) => (body: Record<string, string>) =>
+  request("POST", `/account/password/${action}`, body).then(() => null, problem);
+export const sendResetCode = password("forgot");
+export const resetPassword = password("reset");
 
 /** 모든 기록을 지운다. 실패하면 false */
 export const resetProgress = () =>
@@ -149,9 +162,7 @@ export function useAccount() {
         store(path, account);
         return null;
       } catch (error) {
-        if (error instanceof ApiError && (error.status === 401 || error.status === 409)) return error.message;
-        if (error instanceof ApiError && error.status === 422) return "입력한 내용을 다시 확인해 주세요.";
-        return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+        return problem(error);
       }
     });
 

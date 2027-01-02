@@ -5,6 +5,11 @@ x-backend: &backend
   image: switch-app-backend
   environment:
     DATABASE_URL: postgresql+psycopg://switch:${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 넣으세요}@database:5432/switch
+    SMTP_HOST: ${SMTP_HOST:-mailbox}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    MAIL_FROM: ${MAIL_FROM:-Switch <no-reply@switch.localhost>}
 
 services:
   database:
@@ -24,6 +29,15 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # 개발용 메일함. 보낸 메일이 밖으로 나가지 않고 여기에 모인다.
+  mailbox:
+    image: axllent/mailpit:v1.35.2
+    environment:
+      MP_MAX_MESSAGES: 100
+    ports:
+      - "127.0.0.1:${MAILBOX_PORT:-8025}:8025"
+    restart: unless-stopped
+
   # DB 구조를 맞추고 예시 콘텐츠를 넣은 뒤 끝난다.
   migrate:
     <<: *backend
@@ -37,6 +51,8 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      mailbox:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     healthcheck:

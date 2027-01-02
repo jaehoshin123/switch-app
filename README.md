@@ -20,6 +20,8 @@ docker compose up -d --build --wait
 
 http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 있다. 모두 이 PC 안에서만 열린다.
 
+비밀번호 찾기 인증번호는 진짜 이메일로 가지 않고 개발용 메일함 http://localhost:8025 에 모인다. 진짜로 보내려면 `.env`에 `SMTP_HOST`, `SMTP_PORT`(587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 채우고 다시 켠다.
+
 - 멈추기: `docker compose down`. 학습 기록은 남는다. `-v`를 붙이면 기록까지 지워진다.
 - DB 구조 맞추기와 예시 콘텐츠 넣기는 켤 때마다 `migrate`가 한다. 여러 번 해도 카드가 늘지 않는다.
 
@@ -34,10 +36,10 @@ http://localhost:3000 을 연다. API 문서는 http://localhost:8000/docs 에 �
 | 위치 | 내용 |
 |---|---|
 | `services/backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
-| `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 평가, 필터 |
+| `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 이전/다음, 필터 |
 | `services/backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
-| `apps/web/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`) 화면 |
-| `services/backend/app/account.py` | 가입, 로그인, 사용자 식별 |
+| `apps/web/src/components/Auth.tsx` | 로그인(`/login`), 회원가입(`/signup`), 비밀번호 찾기(`/forgot-password`) 화면 |
+| `services/backend/app/account.py` | 가입, 로그인, 비밀번호 찾기, 사용자 식별 |
 | `services/backend/app/models.py`, `services/backend/migrations` | DB 구조 |
 | `services/backend/seeds` | 예시 단어 40, 문장 30, 구동사 의미 12, 활용 시험 14, 이미지 4 |
 | `services/backend/media` | 이미지 문제의 그림. `/api/media`로 내보낸다 |
@@ -79,20 +81,22 @@ flutter run
 
 백엔드 테스트는 `switch_test`라는 별도 DB를 만들어 쓰고 지운다. push하면 GitHub Actions가 바뀐 쪽만 검사한다(`web.yml`, `backend.yml`, `android.yml`). 웹이나 백엔드가 바뀌면 Docker 전체 실행도 확인한다(`compose.yml`).
 
-키보드: 스페이스바(입력 중에는 Enter) 정답 확인, 1·2·3 못함·애매함·잘함, 구동사 학습에서 좌우 방향키 이동
+키보드: 스페이스바(입력 중에는 Enter) 정답 확인, 좌우 방향키 이전·다음
 
 ## 임시로 정한 것
 
 - 로그인하지 않아도 학습할 수 있다. 기록은 브라우저별로 저장되고, 가입하면 그 기록이 계정에 이어진다. 기존 계정으로 로그인하면 계정의 기록으로 바뀐다.
-- 비밀번호는 argon2id 해시로 저장한다. 비밀번호 찾기, 이메일 확인, 로그인 시도 횟수 제한은 없다. 인터넷에 공개하려면 먼저 이것들을 넣고 `COOKIE_SECURE=true`와 https를 쓴다.
+- 비밀번호는 argon2id 해시로 저장한다. 이메일 확인과 로그인 시도 횟수 제한은 없다. 인터넷에 공개하려면 먼저 이것들을 넣고 `COOKIE_SECURE=true`와 https를 쓴다.
+- 비밀번호 찾기: 이메일로 8자리 인증번호를 보낸다. 10분 동안 한 번만 쓸 수 있고, 5번 틀리면 새로 받아야 하며, 다시 받기는 1분에 한 번이다. 가입하지 않은 이메일이어도 화면은 똑같다. 비밀번호를 바꾸면 모든 기기에서 로그아웃된다.
 - 구동사는 등록된 순서대로 4개씩 묶는다. "다음"으로 넘기면 학습한 것으로 기록하고, 묶음의 마지막 것을 펼치면 활용 시험(`/phrasal-verbs/exam`) 버튼이 나타난다. 시험은 학습 화면 위를 덮는 화면으로 열리고, 지금까지 학습한 구동사에서만 나온다. 나갔다가 다시 열면 풀던 문제부터 이어진다.
 - 활용 시험은 목표 구동사를 학습했을 때만, 학습한 구동사를 정답과 섞어 4개까지 힌트로 보여 준다. 이 목록은 힌트 사용으로 세지 않는다.
-- 신규 문제: 자가 평가를 한 번도 하지 않은 문제. 문제를 보기만 한 것은 신규로 남는다.
-- 복습 간격: 못함 10분, 애매함 4시간, 잘함 1일 → 3일 → 7일 → 14일
+- 못함·애매함·잘함 평가 대신 이전/다음만 둔다. 이전은 지난 문제를 정답과 함께 다시 보여 주고, 기록은 바뀌지 않는다.
+- 신규 문제: 정답을 확인하고 다음으로 넘긴 적이 없는 문제
+- 복습 간격: 푼 횟수에 따라 1일 → 3일 → 7일 → 14일
 - 하루 목표 기본값: 영단어 100 / 문장 한영 1,000 / 이미지 100. 같은 문제는 하루에 한 번만 센다. 하루는 한국 시간 기준이다.
 - 콘텐츠는 모두 사람 검수 전이다(`review_status = sample`). 구동사 빈도는 확인하지 않아 순위를 비워 두었다.
 - 이미지 4장은 개발용으로 직접 그린 그림이다.
 
 ## 아직 없는 것
 
-비밀번호 찾기와 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명
+로그인한 상태에서 비밀번호 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명

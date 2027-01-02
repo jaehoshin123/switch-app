@@ -307,3 +307,34 @@ class OfflineNote extends StatelessWidget {
     ),
   );
 }
+
+/// 이전은 좁게, 다음은 넓게 놓은 버튼 줄
+class StepButtons extends StatelessWidget {
+  const StepButtons({super.key, required this.onPrevious, this.next, this.onNext});
+
+  /// 없으면 이전 버튼을 누를 수 없다.
+  final VoidCallback? onPrevious;
+
+  /// 없으면 이전 버튼만 보여 준다.
+  final String? next;
+  final VoidCallback? onNext;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: 8,
+    children: [
+      Expanded(
+        child: OutlinedButton(
+          onPressed: onPrevious,
+          style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
+          child: const Text('이전'),
+        ),
+      ),
+      if (next != null)
+        Expanded(
+          flex: 2,
+          child: FilledButton(onPressed: onNext, child: Text(next!)),
+        ),
+    ],
+  );
+}

@@ -11,18 +11,23 @@ from typing import Annotated
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Response
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import mail
 from app import schemas as s
 from app.config import settings
 from app.db import get_db
-from app.models import LoginSession, SenseProgress, StudyAttempt, User
+from app.models import LoginSession, PasswordReset, SenseProgress, StudyAttempt, User
 
 COOKIE = "switch_session"
 SESSION_DAYS = 90
+RESET_CODE_LIFE = timedelta(minutes=10)
+RESET_RESEND_AFTER = timedelta(minutes=1)
+RESET_MAX_ATTEMPTS = 5
 hasher = PasswordHasher()
 # 없는 아이디도 똑같이 검사해서, 걸린 시간으로 아이디가 있는지 알 수 없게 한다.
 DUMMY_HASH = hasher.hash(secrets.token_hex())
@@ -167,3 +172,50 @@ def login(
 def logout(response: Response, db: Db, token: Token = None) -> None:
     end_session(db, token)
     response.delete_cookie(COOKIE, httponly=True, samesite="lax", secure=settings.cookie_secure)
+
+
+@router.post("/password/forgot", status_code=204)
+def forgot_password(body: s.ForgotIn, tasks: BackgroundTasks, db: Db, now: Now) -> None:
+    """인증번호를 메일로 보낸다. 가입한 이메일인지 알 수 없도록 응답은 언제나 같다."""
+    code = f"{secrets.randbelow(10**8):08}"
+    code_hash = hasher.hash(code)
+    user = db.scalar(select(User).where(User.email == body.email).with_for_update())
+    if user is None:
+        return
+    reset = db.get(PasswordReset, user.id)
+    if reset and now < reset.sent_at + RESET_RESEND_AFTER:
+        return
+    db.merge(PasswordReset(user_id=user.id, code_hash=code_hash, attempts=0, sent_at=now))
+    tasks.add_task(
+        mail.send,
+        user.email,
+        "[Switch] 비밀번호 인증번호",
+        f"{user.name}님, 안녕하세요.\n\n"
+        f"인증번호: {code}\n"
+        f"아이디: {user.username}\n\n"
+        "10분 안에 Switch 화면에 인증번호를 넣고 새 비밀번호를 정해 주세요.\n"
+        "직접 요청하지 않았다면 이 메일을 무시하세요. 비밀번호는 바뀌지 않습니다.\n",
+    )
+
+
+@router.post("/password/reset", status_code=204, responses={400: {}})
+def reset_password(body: s.ResetIn, db: Db, now: Now) -> Response:
+    user = db.scalar(select(User).where(User.email == body.email).with_for_update())
+    reset = db.get(PasswordReset, user.id) if user else None
+    if reset and (now >= reset.sent_at + RESET_CODE_LIFE or reset.attempts >= RESET_MAX_ATTEMPTS):
+        reset = None
+    try:
+        hasher.verify(reset.code_hash if reset else DUMMY_HASH, body.code)
+    except VerifyMismatchError:
+        if reset:
+            reset.attempts += 1
+        # 예외를 던지면 틀린 횟수까지 되돌아가므로 응답을 돌려준다.
+        return JSONResponse(
+            {"detail": "인증번호가 맞지 않거나 시간이 지났어요. 다시 확인하거나 새로 받아 주세요."},
+            status_code=400,
+        )
+    user.password_hash = hasher.hash(body.password)
+    db.delete(reset)
+    # 다른 사람이 쓰고 있었을 수 있으니 모든 기기에서 로그아웃한다.
+    db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))
+    return Response(status_code=204)

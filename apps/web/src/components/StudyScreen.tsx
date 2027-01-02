@@ -4,11 +4,9 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { useStudy } from "@/data/api";
 import { patchWork, useUi, workFor } from "@/data/ui-state";
 import { matchWords, sameAsAny } from "@/domain/compare";
-import type { Card, Filters, Rating, Study, Track } from "@/domain/types";
+import type { Card, Filters, Study, Track } from "@/domain/types";
 import { Favorite, Offline, Screen, Waiting } from "./Screen";
 import { MODES, SCOPES, StudySettings } from "./Settings";
-
-const RATINGS: [Rating, string][] = [["again", "못함"], ["hard", "애매함"], ["good", "잘함"]];
 
 export function StudyScreen({ track, title, onExit }: { track: Track; title: string; onExit?: () => void }) {
   const ui = useUi();
@@ -18,24 +16,21 @@ export function StudyScreen({ track, title, onExit }: { track: Track; title: str
   const work = workFor(ui, track, card?.id ?? "");
 
   const reveal = () => card && !card.answer && api.reveal(card.id, work.draft);
-  const rate = (rating: Rating) => card?.answer && api.rate(card.id, rating, work.usedTarget);
+  const next = () => card?.answer && api.next(card.id, work.usedTarget);
+  const previous = () => study?.hasPrevious && api.previous();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
       const target = e.target as HTMLElement;
-      if (target.closest("textarea, select")) return;
+      if (target.closest("textarea, select, input:not([type=checkbox])")) return;
       if (e.key === " " && target.closest("button, a, input")) return;
       if (e.key === " ") {
         e.preventDefault();
         void reveal();
       }
-      const rating = RATINGS[Number(e.key) - 1];
-      if (rating) {
-        // 다음 문제의 입력 칸에 숫자가 찍히지 않게 한다.
-        e.preventDefault();
-        void rate(rating[0]);
-      }
+      if (e.key === "ArrowRight") void next();
+      if (e.key === "ArrowLeft") void previous();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -45,14 +40,13 @@ export function StudyScreen({ track, title, onExit }: { track: Track; title: str
 
   const { filters, today } = study;
   const goal = track === "exam" ? today + examLeft(study) : filters.goal;
-  const action = !card ? null : card.answer ? (
-    <div className="ratings" role="group" aria-label="얼마나 잘 말했나요?">
-      {RATINGS.map(([id, label]) => (
-        <button key={id} type="button" className={id} onClick={() => rate(id)}>{label}</button>
-      ))}
+  const action = (card || study.hasPrevious) && (
+    <div className="step-actions">
+      <button type="button" className="secondary" disabled={!study.hasPrevious} onClick={previous}>이전</button>
+      {card && (card.answer
+        ? <button type="button" className="primary" onClick={next}>다음</button>
+        : <button type="button" className="primary" onClick={reveal}>정답 확인</button>)}
     </div>
-  ) : (
-    <button type="button" className="primary" onClick={reveal}>정답 확인</button>
   );
 
   return (
@@ -114,10 +108,12 @@ function StudyCard({ card, word, favorite, input, usedTarget, onUsedTarget, onHi
             <b lang="en">{answer.target.verb}</b> {answer.target.meaning}
             <small>{answer.target.form}</small>
           </div>
-          <label className="check">
-            <input type="checkbox" checked={usedTarget} onChange={(e) => onUsedTarget(e.target.checked)} />
-            이 구동사를 써서 말했어요
-          </label>
+          {!card.past && (
+            <label className="check">
+              <input type="checkbox" checked={usedTarget} onChange={(e) => onUsedTarget(e.target.checked)} />
+              이 구동사를 써서 말했어요
+            </label>
+          )}
         </>
       )}
       {answer.typed && (
