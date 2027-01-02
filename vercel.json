@@ -8,7 +8,7 @@
       "entrypoint": "app.deploy:app",
       "buildCommand": "python build.py",
       "functions": {
-        "**/*.py": { "regions": ["sin1"], "maxDuration": 30 }
+        "**/*.py": { "regions": ["iad1"], "maxDuration": 30 }
       }
     }
   },
