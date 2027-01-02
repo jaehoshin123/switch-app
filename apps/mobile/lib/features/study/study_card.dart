@@ -117,10 +117,7 @@ class _Draft extends StatelessWidget {
       textInputAction: TextInputAction.done,
       onSubmitted: (_) => onSubmit(),
       style: const TextStyle(fontSize: 19, height: 1.4),
-      decoration: InputDecoration(
-        counterText: '',
-        hintText: word ? '영단어를 써 보세요 (선택)' : '영어로 써 보세요 (선택)',
-      ),
+      decoration: InputDecoration(counterText: '', hintText: word ? '단어를 입력해주세요' : '문장을 입력해주세요'),
     );
   }
 }

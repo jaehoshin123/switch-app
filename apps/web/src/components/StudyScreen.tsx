@@ -87,7 +87,7 @@ export function StudyScreen({ track, title, exam = false }: { track: Track; titl
           input={(track === "sentence" || track === "word") && (
             <textarea
               className="draft" lang="en" rows={track === "word" ? 1 : 2} maxLength={300}
-              aria-label="영어로 입력(선택)" placeholder={track === "word" ? "영단어를 써 보세요 (선택)" : "영어로 써 보세요 (선택)"}
+              aria-label="영어로 입력(선택)" placeholder={track === "word" ? "단어를 입력해주세요" : "문장을 입력해주세요"}
               autoCapitalize={track === "word" ? "none" : "sentences"} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="done"
               // 직전 문제를 입력으로 풀었다면 바로 이어서 쓸 수 있게 한다(화면 키보드가 뜨는 기기는 제외).
               autoFocus={study.lastTyped && matchMedia("(pointer: fine)").matches}
