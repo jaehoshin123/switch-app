@@ -40,7 +40,7 @@ OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_A
 [Vercel](https://vercel.com/new) 무료 요금제(개인, 비상업용만)에 웹과 백엔드를 함께 올리고, DB는 Neon 무료 요금제를 쓴다. 설정은 `vercel.json`에 있다.
 
 1. Vercel에서 이 저장소를 Import한다. Root Directory는 그대로 두고, 환경 변수 `GEMINI_API_KEY`를 넣고 Deploy를 누른다. 아직 DB가 없어 로그인은 되지 않는다.
-2. 프로젝트의 Storage에서 Neon을 만들고 연결한다. 지역은 백엔드와 같은 Singapore, 요금제는 Free.
+2. 프로젝트의 Storage에서 Neon을 만들고 연결한다. 요금제는 Free. 지역은 `vercel.json`의 `regions`와 같아야 한다(지금은 미국 동부 `iad1`). 문제 하나를 넘길 때 DB에 26번쯤 물어서, 지역이 다르면 몇 초씩 걸린다.
 3. Deployments에서 Redeploy한다. 배포할 때마다 `services/backend/build.py`가 DB 구조를 맞추고 콘텐츠를 넣는다.
 
 그 뒤로는 `main`에 push하면 자동으로 배포된다. 비밀번호 찾기 메일은 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 환경 변수로 넣어야 나간다. 넣기 전에는 메일을 보낼 수 없다고 알려 준다.
