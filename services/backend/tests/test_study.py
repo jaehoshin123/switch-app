@@ -72,12 +72,13 @@ def test_new_serves_each_card_once_and_never_mixes_old_ones(api, clock):
 def test_answers_are_hidden_until_reveal(api, track):
     if track == "exam":
         filters(api, track, scope="all")
-    response = api.get(f"/api/study/{track}")
-    view = response.json()
+    view = read(api, track)
     card = next(c for c in CARDS if c["id"] == view["card"]["id"])
     assert view["card"]["answer"] is None
-    assert not any(a in response.text for a in card["answers"])
-    assert card.get("sense", "-none-") not in response.text
+    # 필드 이름에도 답과 같은 글자가 있어서(review 속의 view) 값만 본다.
+    shown = json.dumps(list(view["card"].values()), ensure_ascii=False)
+    assert not any(a in shown for a in card["answers"])
+    assert card.get("sense", "-none-") not in shown
     assert reveal(api, view, track)["card"]["answer"]["answers"] == card["answers"]
 
 
