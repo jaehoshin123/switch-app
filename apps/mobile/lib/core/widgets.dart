@@ -175,7 +175,7 @@ class CardBox extends StatelessWidget {
 
 /// 문제 카드의 최소 높이. 화면을 따라 끝없이 늘어나지 않는다.
 double promptCardHeight(BuildContext context) =>
-    (MediaQuery.sizeOf(context).height - 400).clamp(0, 420).toDouble();
+    (MediaQuery.sizeOf(context).height - 400).clamp(0, 280).toDouble();
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({super.key, required this.on, required this.onPressed});
