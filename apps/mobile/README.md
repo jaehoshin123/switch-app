@@ -1,6 +1,6 @@
 # Switch 안드로이드 앱
 
-웹과 같은 백엔드(`services/backend`)를 쓰는 Flutter 앱. 실행 방법은 저장소의 [README](../../README.md)에 있다.
+웹과 같은 백엔드(`services/backend`)를 쓰는 Flutter 앱. 실행 방법은 [개발 메모](../../docs/development.md)에 있다.
 
 | 위치 | 내용 |
 |---|---|
