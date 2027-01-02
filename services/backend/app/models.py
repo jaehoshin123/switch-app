@@ -210,6 +210,15 @@ class PasswordReset(Base):
     sent_at: Mapped[datetime]
 
 
+class RateLimit(Base):
+    """정한 시간 동안 몇 번 했는지. key는 해시라 누구인지 알 수 없다."""
+
+    __tablename__ = "rate_limits"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    count: Mapped[int]
+    reset_at: Mapped[datetime]
+
+
 class ContentProgress(Base):
     __tablename__ = "user_content_progress"
     user_id: Mapped[int] = user_key()

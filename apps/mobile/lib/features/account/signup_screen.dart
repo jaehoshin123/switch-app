@@ -77,6 +77,12 @@ class _SignupScreenState extends State<SignupScreen> {
       ),
       if (_error != null) FormError(_error!),
       FilledButton(onPressed: _busy ? null : _submit, child: const Text('가입하기')),
+      const SizedBox(height: 16),
+      const KoText(
+        '쓴 답은 채점을 위해 Google AI로 보내져요. 답에 개인정보는 쓰지 마세요.',
+        textAlign: TextAlign.center,
+        style: noteStyle,
+      ),
       if (hasRecords(widget.store.data)) ...[
         const SizedBox(height: 16),
         const KoText('이 휴대폰에서 학습한 기록이 새 계정에 이어져요.', textAlign: TextAlign.center, style: noteStyle),

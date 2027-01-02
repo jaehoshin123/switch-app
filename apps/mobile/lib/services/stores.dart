@@ -152,7 +152,7 @@ class AccountStore extends Resource<Account> {
       return null;
     } on ApiException catch (error) {
       return switch (error.status) {
-        400 || 401 || 409 => error.detail ?? '다시 시도해 주세요.',
+        400 || 401 || 409 || 429 => error.detail ?? '다시 시도해 주세요.',
         422 => '입력한 내용을 다시 확인해 주세요.',
         _ => _offline,
       };

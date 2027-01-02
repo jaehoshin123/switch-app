@@ -4,8 +4,10 @@ import json
 
 import httpx
 import pytest
+from sqlalchemy import text
 
 from app import grader
+from app.db import engine
 from app.models import ContentItem
 
 OK = '{"correct": true, "corrected": "", "note": ""}'
@@ -14,6 +16,8 @@ OK = '{"correct": true, "corrected": "", "note": ""}'
 @pytest.fixture
 def ai(monkeypatch):
     """정해 둔 응답을 돌려주고 받은 요청을 모은다."""
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM rate_limits"))
     sent, reply = [], {"status": {}, "text": OK}
 
     def handle(request):
@@ -31,7 +35,7 @@ def ai(monkeypatch):
 
 def grade(typed):
     card = ContentItem(track="sentence", prompt="월요일에 만나자.", answer="Let's meet on Monday.")
-    return grader.grade(card, typed)
+    return grader.grade(card, typed, user_id=1)
 
 
 def test_asks_once_and_reads_the_verdict(ai):
@@ -78,10 +82,17 @@ def test_next_model_is_used_when_the_first_is_unavailable(ai, status):
 def test_word_falls_back_to_spelling(ai):
     ai[1]["status"] = {"big": 500}
     card = ContentItem(track="word", prompt="미루다", answer="postpone")
-    assert grader.grade(card, "postpon").note == grader.SPELLING_ONLY
+    assert grader.grade(card, "postpon", user_id=1).note == grader.SPELLING_ONLY
 
 
 def test_no_key_means_no_call(ai, monkeypatch):
     monkeypatch.setattr(grader.settings, "llm_api_key", "")
     assert grade("See you Monday.") is None
     assert ai[0] == []
+
+
+@pytest.mark.parametrize("name", ["ai_daily_per_user", "ai_daily_total"])
+def test_daily_limit_stops_the_calls(ai, monkeypatch, name):
+    monkeypatch.setattr(grader.settings, name, 2)
+    assert [grade("See you Monday.") is None for _ in range(3)] == [False, False, True]
+    assert len(ai[0]) == 2

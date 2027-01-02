@@ -141,7 +141,7 @@ export function useResult(track: Track) {
 
 /** 실패했을 때 보여 줄 문장 */
 const problem = (error: unknown) => {
-  if (error instanceof ApiError && [400, 401, 409].includes(error.status)) return error.message;
+  if (error instanceof ApiError && [400, 401, 409, 429].includes(error.status)) return error.message;
   if (error instanceof ApiError && error.status === 422) return "입력한 내용을 다시 확인해 주세요.";
   return "서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
 };

@@ -75,6 +75,7 @@ def guest(clock):
 
     with engine.begin() as c:
         c.execute(text("DELETE FROM users"))
+        c.execute(text("DELETE FROM rate_limits"))
     app.dependency_overrides[get_now] = lambda: clock.now
     with TestClient(app) as client:
         yield client

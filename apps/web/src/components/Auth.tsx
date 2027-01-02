@@ -130,6 +130,7 @@ export function SignupScreen() {
           <FormError text={auth.error} />
           <button type="submit" className="primary" disabled={auth.busy}>가입하기</button>
         </form>
+        <p className="note">쓴 답은 채점을 위해 Google AI로 보내져요. 답에 개인정보는 쓰지 마세요.</p>
         {auth.hasRecords && <p className="note">이 브라우저에서 학습한 기록이 새 계정에 이어져요.</p>}
         <p className="auth-switch">이미 계정이 있으신가요? <Link href="/login">로그인</Link></p>
       </main>

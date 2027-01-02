@@ -316,7 +316,7 @@ def reveal(body: s.RevealIn, db: Db, user: CurrentUser, state: State, now: Now) 
     if not state.revealed:
         state.revealed = True
         state.typed_answer = body.typed.strip() or None
-        if verdict := grader.grade(card, state.typed_answer):
+        if verdict := grader.grade(card, state.typed_answer, user.id):
             state.correct = verdict.correct
             state.corrected = None if verdict.correct else verdict.corrected.strip() or None
             state.note = verdict.note.strip() or None

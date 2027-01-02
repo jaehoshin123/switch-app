@@ -7,7 +7,7 @@ import unicodedata
 from pathlib import Path
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.db import engine
 from app.models import (
@@ -30,12 +30,20 @@ def exact_hash(track: str, text: str) -> str:
     return hashlib.sha256(f"{track}:{normalized}".encode()).hexdigest()
 
 
-def find_or_add(db: Session, model, **key):
-    row = db.scalars(select(model).filter_by(**key)).one_or_none()
-    if row is None:
-        row = model(**key)
-        db.add(row)
-    return row
+class Table:
+    """있던 행을 한 번에 읽어 두고 찾는다. DB가 멀리 있어도 빨리 끝난다."""
+
+    def __init__(self, db: Session, model, key: str, *children):
+        self.db, self.model, self.key = db, model, key
+        query = select(model).options(*(selectinload(child) for child in children))
+        self.rows = {getattr(row, key): row for row in db.scalars(query)}
+
+    def find_or_add(self, value: str):
+        row = self.rows.get(value)
+        if row is None:
+            row = self.rows[value] = self.model(**{self.key: value})
+            self.db.add(row)
+        return row
 
 
 def sync_children(rows: list, model, values: list[dict]) -> None:
@@ -49,15 +57,27 @@ def sync_children(rows: list, model, values: list[dict]) -> None:
 
 
 def load(db: Session, senses: list[dict], cards: list[dict]) -> None:
-    source = find_or_add(db, Source, id=SOURCE)
+    verbs = Table(db, PhrasalVerb, "lemma")
+    images = Table(db, ImageAsset, "storage_key")
+    sense_rows = Table(db, Sense, "id", Sense.examples)
+    card_rows = Table(db, ContentItem, "id", ContentItem.alternatives)
+    source = Table(db, Source, "id").find_or_add(SOURCE)
     source.name = "Switch 예시 콘텐츠"
     source.license = "이 프로젝트에서 직접 작성"
     db.flush()
+    for item in senses:
+        verbs.find_or_add(item["verb"])
+    for item in cards:
+        if "image" in item:
+            image = images.find_or_add(item["image"]["src"])
+            image.alt_text = item["image"]["alt"]
+            image.source_id = SOURCE
+    # 아래에서 번호로 이어야 하므로 먼저 저장한다.
+    db.flush()
 
     for position, item in enumerate(senses):
-        verb = find_or_add(db, PhrasalVerb, lemma=item["verb"])
-        db.flush()
-        sense = find_or_add(db, Sense, id=item["id"])
+        verb = verbs.rows[item["verb"]]
+        sense = sense_rows.find_or_add(item["id"])
         sense.phrasal_verb_id = verb.id
         sense.position = position
         sense.meaning = item["meaning"]
@@ -69,13 +89,8 @@ def load(db: Session, senses: list[dict], cards: list[dict]) -> None:
     db.flush()
 
     for item in cards:
-        image = None
-        if "image" in item:
-            image = find_or_add(db, ImageAsset, storage_key=item["image"]["src"])
-            image.alt_text = item["image"]["alt"]
-            image.source_id = SOURCE
-            db.flush()
-        card = find_or_add(db, ContentItem, id=item["id"])
+        image = images.rows[item["image"]["src"]] if "image" in item else None
+        card = card_rows.find_or_add(item["id"])
         card.track = item["track"]
         card.prompt = item["prompt"]
         card.answer, *others = item["answers"]
@@ -92,7 +107,7 @@ def load(db: Session, senses: list[dict], cards: list[dict]) -> None:
         card.review_status = card.review_status or "sample"
         card.source_id = SOURCE
         sync_children(card.alternatives, AlternativeAnswer, [{"answer": a} for a in others])
-        db.flush()
+    db.flush()
 
 
 def main() -> None:

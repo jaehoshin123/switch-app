@@ -35,6 +35,16 @@ OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_A
 - 멈추기: `docker compose down`. 학습 기록은 남는다. `-v`를 붙이면 기록까지 지워진다.
 - DB 구조 맞추기와 예시 콘텐츠 넣기는 켤 때마다 `migrate`가 한다. 여러 번 해도 카드가 늘지 않는다.
 
+## 인터넷에 배포하기
+
+[Vercel](https://vercel.com/new) 무료 요금제(개인, 비상업용만)에 웹과 백엔드를 함께 올리고, DB는 Neon 무료 요금제를 쓴다. 설정은 `vercel.json`에 있다.
+
+1. Vercel에서 이 저장소를 Import한다. Root Directory는 그대로 두고, 환경 변수 `GEMINI_API_KEY`를 넣고 Deploy를 누른다. 아직 DB가 없어 로그인은 되지 않는다.
+2. 프로젝트의 Storage에서 Neon을 만들고 연결한다. 지역은 백엔드와 같은 Singapore, 요금제는 Free.
+3. Deployments에서 Redeploy한다. 배포할 때마다 `services/backend/build.py`가 DB 구조를 맞추고 콘텐츠를 넣는다.
+
+그 뒤로는 `main`에 push하면 자동으로 배포된다. 비밀번호 찾기 메일은 `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`을 환경 변수로 넣어야 나간다. 넣기 전에는 메일을 보낼 수 없다고 알려 준다.
+
 ## 구조
 
 브라우저 → Next.js(`apps/web`, `/api`를 넘겨줌) → FastAPI(`services/backend`) → PostgreSQL(`database`)
@@ -48,6 +58,8 @@ OpenAI와 같은 형식의 다른 서버는 `LLM_BASE_URL`, `LLM_MODELS`, `LLM_A
 | `services/backend/app/scheduler.py` | 출제와 복습 간격 규칙 |
 | `services/backend/app/study.py` | 문제 읽기, 힌트, 정답 확인, 이전/다음, 필터 |
 | `services/backend/app/grader.py` | 답 채점. AI 호출은 `ask_ai` 함수 하나에만 있다. 주소와 모델은 `.env`에서 바꾼다 |
+| `services/backend/app/limits.py` | 로그인, 가입, AI 호출 횟수 제한 |
+| `services/backend/app/deploy.py`, `build.py` | 인터넷에 배포할 때 쓰는 시작 파일과 준비 작업 |
 | `services/backend/app/plans.py` | 하루 학습량과 못 한 양 넘기기 |
 | `services/backend/app/home.py` | 홈 화면의 오늘 현황과 달력 |
 | `services/backend/app/library.py` | 구동사 학습, 즐겨찾기, 기록 초기화 |
@@ -99,7 +111,8 @@ flutter run
 ## 임시로 정한 것
 
 - 로그인해야 학습할 수 있다. 로그인 전에는 로그인, 회원가입, 비밀번호 찾기 화면만 나온다. 전에 로그인 없이 쓰던 브라우저에서 가입하면 그 기록이 계정에 이어진다.
-- 비밀번호는 argon2id 해시로 저장한다. 이메일 확인과 로그인 시도 횟수 제한은 없다. 인터넷에 공개하려면 먼저 이것들을 넣고 `COOKIE_SECURE=true`와 https를 쓴다.
+- 비밀번호는 argon2id 해시로 저장한다. 이메일이 본인 것인지는 확인하지 않는다.
+- 횟수 제한: 로그인은 아이디마다 15분에 20번, IP마다 30번. 가입은 IP마다 1시간에 10번. IP 제한은 배포한 서버에서만 쓴다. AI 채점은 한 사람 하루 300번, 모두 합쳐 1500번까지이고, 넘으면 채점하지 않은 것으로 남긴다.
 - 비밀번호 찾기: 이메일로 8자리 인증번호를 보낸다. 10분 동안 한 번만 쓸 수 있고, 5번 틀리면 새로 받아야 하며, 다시 받기는 1분에 한 번이다. 가입하지 않은 이메일이어도 화면은 똑같다. 비밀번호를 바꾸면 모든 기기에서 로그아웃된다.
 - 구동사 탭은 학습 카드만 보여 준다(복습할 것 → 새 구동사). 시험은 그 위에 겹쳐 뜨는 창에서, 학습했지만 아직 문제를 안 푼 구동사를 한 문제씩 낸다. 풀 때마다 저장되어 나갔다가 이어서 볼 수 있고, 다 못 보면 다음 날에도 남는다. 홈의 구동사 진행도와 복습 간격은 시험을 본 것으로 센다.
 - 구동사 시험은 학습한 구동사를 정답과 섞어 4개까지 힌트로 보여 준다. 이 목록은 힌트 사용으로 세지 않는다.
@@ -121,4 +134,4 @@ flutter run
 
 ## 아직 없는 것
 
-로그인한 상태에서 비밀번호 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), 서버 배포, iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명
+로그인한 상태에서 비밀번호 변경, 콘텐츠 대량 적재 작업(data-worker), 비슷한 문장 검사(임베딩), iOS 앱, 안드로이드 앱의 구동사 검색과 스토어 배포용 서명

@@ -9,10 +9,12 @@ import json
 import logging
 import re
 import unicodedata
+from datetime import timedelta
 
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app import limits
 from app.config import settings
 from app.models import ContentItem, Track
 
@@ -109,7 +111,15 @@ def ask_ai(question: dict) -> Verdict | None:
     return None
 
 
-def grade(card: ContentItem, typed: str | None) -> Verdict | None:
+def within_limit(user_id: int) -> bool:
+    """한 사람이나 누군가의 장난이 무료 한도를 다 쓰지 못하게 한다."""
+    day = timedelta(days=1)
+    return limits.allowed("ai-user", user_id, settings.ai_daily_per_user, day) and limits.allowed(
+        "ai-total", "", settings.ai_daily_total, day
+    )
+
+
+def grade(card: ContentItem, typed: str | None, user_id: int) -> Verdict | None:
     """None이면 채점하지 못한 것이다. 영단어는 그때도 철자로 정한다."""
     if not typed:
         return Verdict(correct=False, corrected="", note=BLANK)
@@ -125,7 +135,7 @@ def grade(card: ContentItem, typed: str | None) -> Verdict | None:
         question["phrasal_verb"] = f"{card.sense.verb.lemma}: {card.sense.meaning}"
     if card.image:
         question["scene"] = card.image.alt_text
-    verdict = ask_ai(question)
+    verdict = ask_ai(question) if within_limit(user_id) else None
     if verdict is None and card.track == Track.word:
         return Verdict(correct=False, corrected="", note=SPELLING_ONLY)
     return verdict

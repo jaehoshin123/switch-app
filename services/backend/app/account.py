@@ -17,10 +17,11 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import mail
+from app import limits, mail
 from app import schemas as s
 from app.config import settings
 from app.db import get_db
+from app.limits import ClientIp
 from app.models import LoginSession, PasswordReset, SenseProgress, StudyAttempt, User
 
 COOKIE = "switch_session"
@@ -28,6 +29,7 @@ SESSION_DAYS = 90
 RESET_CODE_LIFE = timedelta(minutes=10)
 RESET_RESEND_AFTER = timedelta(minutes=1)
 RESET_MAX_ATTEMPTS = 5
+QUARTER, HOUR = timedelta(minutes=15), timedelta(hours=1)
 hasher = PasswordHasher()
 # 없는 아이디도 똑같이 검사해서, 걸린 시간으로 아이디가 있는지 알 수 없게 한다.
 DUMMY_HASH = hasher.hash(secrets.token_hex())
@@ -122,8 +124,15 @@ def read(db: Db, user: SessionUser) -> s.AccountOut:
 
 @router.post("/signup", status_code=201)
 def signup(
-    body: s.SignupIn, response: Response, db: Db, user: SessionUser, now: Now, token: Token = None
+    body: s.SignupIn,
+    response: Response,
+    db: Db,
+    user: SessionUser,
+    now: Now,
+    ip: ClientIp,
+    token: Token = None,
 ) -> s.AccountOut:
+    limits.check("signup", ip, 10, HOUR)
     if user and user.username:
         raise HTTPException(409, "이미 로그인되어 있어요.")
     taken = db.scalars(
@@ -150,8 +159,10 @@ def signup(
 
 @router.post("/login")
 def login(
-    body: s.LoginIn, response: Response, db: Db, now: Now, token: Token = None
+    body: s.LoginIn, response: Response, db: Db, now: Now, ip: ClientIp, token: Token = None
 ) -> s.AccountOut:
+    limits.check("login-ip", ip, 30, QUARTER)
+    limits.check("login-name", body.username, 20, QUARTER)
     user = db.scalar(select(User).where(User.username == body.username))
     try:
         hasher.verify(user.password_hash if user else DUMMY_HASH, body.password)
@@ -174,8 +185,13 @@ def logout(response: Response, db: Db, token: Token = None) -> None:
 
 
 @router.post("/password/forgot", status_code=204)
-def forgot_password(body: s.ForgotIn, tasks: BackgroundTasks, db: Db, now: Now) -> None:
+def forgot_password(
+    body: s.ForgotIn, tasks: BackgroundTasks, db: Db, now: Now, ip: ClientIp
+) -> None:
     """인증번호를 메일로 보낸다. 가입한 이메일인지 알 수 없도록 응답은 언제나 같다."""
+    if not settings.smtp_host:
+        raise HTTPException(400, "지금은 메일을 보낼 수 없어요. 관리자에게 문의해 주세요.")
+    limits.check("forgot", ip, 10, HOUR)
     code = f"{secrets.randbelow(10**8):08}"
     code_hash = hasher.hash(code)
     user = db.scalar(select(User).where(User.email == body.email).with_for_update())
@@ -198,7 +214,8 @@ def forgot_password(body: s.ForgotIn, tasks: BackgroundTasks, db: Db, now: Now) 
 
 
 @router.post("/password/reset", status_code=204, responses={400: {}})
-def reset_password(body: s.ResetIn, db: Db, now: Now) -> Response:
+def reset_password(body: s.ResetIn, db: Db, now: Now, ip: ClientIp) -> Response:
+    limits.check("reset", ip, 30, HOUR)
     user = db.scalar(select(User).where(User.email == body.email).with_for_update())
     reset = db.get(PasswordReset, user.id) if user else None
     if reset and (now >= reset.sent_at + RESET_CODE_LIFE or reset.attempts >= RESET_MAX_ATTEMPTS):
