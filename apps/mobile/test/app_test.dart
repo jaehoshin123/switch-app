@@ -358,7 +358,7 @@ void main() {
   testWidgets('홈에서 오늘 할 양과 달력, 오늘 정답률과 오답을 보고 학습으로 간다', (tester) async {
     await open(tester);
     expect(find.bySemanticsLabel('안녕하세요, 재호님'), findsOneWidget);
-    expect(find.bySemanticsLabel('새 문제 8개, 복습 4개예요. 전에 못 한 1개가 넘어왔어요.'), findsOneWidget);
+    expect(find.textContaining('새 문제'), findsNothing);
     expect(find.bySemanticsLabel('1월 6일 2문제 풀었어요 · 목표 2/12'), findsOneWidget);
     await tester.ensureVisible(find.text('5'));
     await tester.tap(find.text('5'));

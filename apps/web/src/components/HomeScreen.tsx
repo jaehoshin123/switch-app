@@ -40,8 +40,6 @@ function TodayCard({ today }: { today: Today[] }) {
   // 한 탭을 더 풀었다고 다른 탭을 한 것으로 치지 않는다.
   const done = today.reduce((sum, t) => sum + Math.min(t.done, t.target), 0);
   const target = today.reduce((sum, t) => sum + t.target, 0);
-  const carried = today.reduce((sum, t) => sum + t.carried, 0);
-  const reviews = today.reduce((sum, t) => sum + t.reviews, 0);
   return (
     <section className="panel" aria-labelledby="today-title">
       <div className="panel-head">
@@ -60,12 +58,6 @@ function TodayCard({ today }: { today: Today[] }) {
           </li>
         ))}
       </ul>
-      {done < target && (
-        <p className="note">
-          {`새 문제 ${target - reviews}개${reviews ? `, 복습 ${reviews}개` : ""}예요.`}
-          {carried > 0 && ` 전에 못 한 ${carried}개가 넘어왔어요.`}
-        </p>
-      )}
     </section>
   );
 }

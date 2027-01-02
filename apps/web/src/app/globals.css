@@ -205,8 +205,8 @@ mark { background: var(--accent-soft); color: #0040c8; border-radius: 4px; paddi
 .panel-head { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-variant-numeric: tabular-nums; }
 .panel h3 { font-size: 18px; }
 .panel progress { margin-bottom: 8px; }
-.today-list { margin-bottom: 12px; }
 .today-list a { display: flex; align-items: center; gap: 8px; min-height: 50px; border-bottom: 1px solid var(--line); color: inherit; font-size: 17px; text-decoration: none; }
+.today-list li:last-child a { border-bottom: 0; }
 .today-list a > :first-child { flex: 1; }
 .today-list em { color: var(--accent); font-style: normal; font-weight: 600; }
 .today-list .icon { width: 18px; height: 18px; color: var(--muted); }

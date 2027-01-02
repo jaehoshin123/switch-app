@@ -45,7 +45,7 @@ class _ResultScreenState extends State<ResultScreen> {
         listenable: _store,
         builder: (context, _) {
           final track = widget.track;
-          final title = '오늘 ${track.label}';
+          final title = '오늘의 ${track.label}';
           final result = _store.data;
           if (result == null) {
             return AppFrame(
@@ -178,7 +178,7 @@ class _MistakesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = '오늘 ${track.label} 오답';
+    final title = '오늘의 ${track.label} 오답';
     return Scaffold(
       body: SafeArea(
         child: AppFrame(

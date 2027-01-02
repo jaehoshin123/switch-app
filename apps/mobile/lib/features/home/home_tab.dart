@@ -101,15 +101,12 @@ class _TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var done = 0, target = 0, reviews = 0, carried = 0;
+    var done = 0, target = 0;
     for (final t in today) {
       // 한 탭을 더 풀었다고 다른 탭을 한 것으로 치지 않는다.
       done += t.done < t.target ? t.done : t.target;
       target += t.target;
-      reviews += t.reviews;
-      carried += t.carried;
     }
-    final plan = '새 문제 ${target - reviews}개${reviews > 0 ? ', 복습 $reviews개' : ''}예요.';
     return CardBox(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -148,10 +145,6 @@ class _TodayCard extends StatelessWidget {
                 ),
               ),
             ),
-          if (done < target) ...[
-            const SizedBox(height: 12),
-            KoText('$plan${carried > 0 ? ' 전에 못 한 $carried개가 넘어왔어요.' : ''}', style: noteStyle),
-          ],
         ],
       ),
     );

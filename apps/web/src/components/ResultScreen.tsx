@@ -11,7 +11,7 @@ import { TRACKS } from "./tracks";
 export function ResultScreen({ track }: { track: Track }) {
   const { result, failed, reload } = useResult(track);
   const { label, href } = TRACKS[track];
-  const title = `오늘 ${label}`;
+  const title = `오늘의 ${label}`;
   if (!result) return <Waiting title={title} back="/" failed={failed} onRetry={reload} />;
 
   const { done, target, correct, mistakes } = result;
@@ -55,7 +55,7 @@ function Ring({ correct, done }: { correct: number; done: number }) {
 export function MistakesScreen({ track }: { track: Track }) {
   const { result, failed, reload } = useResult(track);
   const back = `/today/${track}`;
-  const title = `오늘 ${TRACKS[track].label} 오답`;
+  const title = `오늘의 ${TRACKS[track].label} 오답`;
   if (!result) return <Waiting title={title} back={back} failed={failed} onRetry={reload} />;
   return (
     <Screen title={title} back={back} settings={null} action={null}>
